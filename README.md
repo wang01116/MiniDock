@@ -10,7 +10,7 @@
 
 <!-- 状态标签 -->
 <p>
-  <a href="https://github.com/wang01116/MiniDock/releases/latest"><img src="https://img.shields.io/badge/version-2.9.3-2F6BFF?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/wang01116/MiniDock/releases/latest"><img src="https://img.shields.io/github/v/release/wang01116/MiniDock?style=flat-square&color=2F6BFF&label=version" alt="Version"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Platform">
   <img src="https://img.shields.io/badge/size-%3C1%20MB-8b5cf6?style=flat-square" alt="Size">
   <img src="https://img.shields.io/badge/language-C%20%2B%20Win32-555?style=flat-square" alt="Language">
@@ -23,8 +23,9 @@
 <!-- 标签栏：点击跳到对应章节 -->
 <p>
   <a href="#overview"><img src="https://img.shields.io/badge/%E6%A6%82%E8%A7%88-2F6BFF?style=flat-square" alt="概览"></a>
+  <a href="#gallery"><img src="https://img.shields.io/badge/%E6%88%AA%E5%9B%BE-2F6BFF?style=flat-square" alt="截图"></a>
   <a href="#features"><img src="https://img.shields.io/badge/%E5%8A%9F%E8%83%BD-2F6BFF?style=flat-square" alt="功能"></a>
-  <a href="#whatsnew"><img src="https://img.shields.io/badge/%E6%96%B0%E7%89%B9%E6%80%A7-7A5CFF?style=flat-square" alt="新特性"></a>
+  <a href="#whatsnew"><img src="https://img.shields.io/badge/%E8%BF%91%E6%9C%9F%E6%9B%B4%E6%96%B0-7A5CFF?style=flat-square" alt="近期更新"></a>
   <a href="#download"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-22c55e?style=flat-square" alt="下载"></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/%E4%B8%8A%E6%89%8B-F0A13A?style=flat-square" alt="上手"></a>
   <a href="#docs"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-555?style=flat-square" alt="文档"></a>
@@ -37,11 +38,11 @@
   <a href="README.md">简体中文</a> ·
   <a href="README_en.md">English</a> ·
   <a href="https://wang01116.github.io/MiniDock">官网</a> ·
-  <a href="https://wang01116.github.io/MiniDock/docs/">使用文档</a> ·
+  <a href="https://wang01116.github.io/MiniDock/docs.html"><b>📖 使用文档</b></a> ·
   <a href="#download">下载</a>
 </p>
 
-`dock` `windows-11` `windows-10` `status-bar` `desktop-widgets` `launchpad` `macos-style` `win32` `gdi-plus` `lightweight` `portable` `customizable` `open-source`
+`dock` `windows-11` `windows-10` `status-bar` `desktop-widgets` `desktop-cards` `launchpad` `macos-style` `win32` `gdi-plus` `lightweight` `portable` `customizable` `open-source`
 
 </div>
 
@@ -49,15 +50,19 @@
 > 推荐在 **Windows 11 26H2** 把系统任务栏置顶并设为小任务栏，再用 MiniDock 的状态栏补足信息，桌面会干净很多。
 > 作者不玩游戏的场景做得一般，游戏相关的防误触功能仍在打磨，欢迎反馈。
 
-<!-- 截图 -->
+<a name="gallery"></a>
+## 📸 截图
+
 <table>
   <tr>
-    <td align="center" width="50%"><img src="assets/shots/%E9%80%9A%E7%94%A8%E8%AE%BE%E7%BD%AE.jpg" alt="设置中心" /><br/><sub>设置中心 · 每个选项都标注了开销</sub></td>
-    <td align="center" width="50%"><img src="assets/shots/%E5%90%AF%E5%8A%A8%E5%8F%B0.jpg" alt="启动台" /><br/><sub>启动台与搜索引擎条</sub></td>
+    <td align="center" width="33%"><img src="assets/shots/%E6%A1%8C%E9%9D%A2%E5%8D%A1%E7%89%87%E6%80%BB%E8%A7%88.jpg" width="330" alt="桌面卡片" /><br/><sub>桌面卡片 · 2×2 / 4×2 / 4×4</sub></td>
+    <td align="center" width="33%"><img src="assets/shots/%E9%80%9A%E7%94%A8%E8%AE%BE%E7%BD%AE.jpg" width="330" alt="设置中心" /><br/><sub>设置中心 · 每个选项都标注开销</sub></td>
+    <td align="center" width="33%"><img src="assets/shots/%E5%90%AF%E5%8A%A8%E5%8F%B0.jpg" width="330" alt="启动台" /><br/><sub>启动台与搜索引擎条</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/shots/%E7%8A%B6%E6%80%81%E6%A0%8F%E8%AE%BE%E7%BD%AE.jpg" alt="顶部状态栏" /><br/><sub>顶部状态栏 · 标签与小组件</sub></td>
-    <td align="center"><img src="assets/shots/%E6%8E%A7%E5%88%B6%E4%B8%AD%E5%BF%83.jpg" alt="控制中心" /><br/><sub>控制中心 · 可拖动、改尺寸</sub></td>
+    <td align="center"><img src="assets/shots/%E7%8A%B6%E6%80%81%E6%A0%8F%E8%AE%BE%E7%BD%AE.jpg" width="330" alt="状态栏" /><br/><sub>顶部状态栏 · 标签与小组件</sub></td>
+    <td align="center"><img src="assets/shots/%E6%8E%A7%E5%88%B6%E4%B8%AD%E5%BF%83.jpg" width="330" alt="控制中心" /><br/><sub>控制中心 · 可拖动、改尺寸</sub></td>
+    <td align="center"><img src="assets/shots/dock%E6%A0%8F.jpg" width="330" alt="Dock" /><br/><sub>Dock · 图标放大与运行指示</sub></td>
   </tr>
 </table>
 
@@ -82,9 +87,9 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 | 🆓 **开源免费** | MIT 许可证，可自行编译、修改、分发 |
 
 <a name="whatsnew"></a>
-## ✨ 新特性（2.9.3）
+## ✨ 近期更新
 
-> 完整更新说明见 [Releases](https://github.com/wang01116/MiniDock/releases)。
+> 每个版本都更新很快，完整历史见 [Releases](https://github.com/wang01116/MiniDock/releases) 与[官网更新日志](https://wang01116.github.io/MiniDock/#changelog)。
 
 | 新功能 | 一句话 |
 |---|---|
@@ -96,6 +101,14 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 | 🛡 **以管理员身份运行** | Dock 图标与应用组里都能右键“以管理员身份运行”，还可勾选“每次都以管理员身份运行” |
 | 🎨 **统一的 Fluent 图标** | 24 格栅格线性图标，覆盖设置侧栏、电源菜单、右键菜单与小组件库 |
 | ⋮⋮ **拖动即排序** | 菜单顺序、搜索引擎、标签页、状态栏标签、自定义小组件：按住手柄拖动，松手生效 |
+
+<p align="center">
+  <img src="assets/shots/%E6%A1%8C%E9%9D%A2%E5%8D%A1%E7%89%871.jpg" width="46%" alt="桌面卡片" />
+  &nbsp;
+  <img src="assets/shots/%E8%A7%A6%E5%8F%91%E8%A7%92.png" width="46%" alt="触发角" />
+  <br/>
+  <sub>左：桌面卡片（可直接点按） · 右：触发角（四个角各设动作）</sub>
+</p>
 
 **同时修复了**：回收站文件过多导致的 Dock 卡顿、TIM 退到后台后 Dock 图标失活、状态栏“智能隐藏”反复抽搐、状态栏左上角标签偶发失效、最大化窗口避让偶发失败、开机毛玻璃闪烁、拖动窗口时吸附失效、网速小组件回绕多算 4 GB 等一批长期问题。
 
@@ -115,7 +128,6 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 - **多显示器**：单屏、跟随鼠标所在显示器，或在所有显示器同步镜像
 - **任务栏控制**：不隐藏 / 自动隐藏 / **永久隐藏**（长按 `Ctrl` 临时唤出）；任务栏底板**完全透明**（图标与内容保持不透明）
 - **游戏模式防误触**：全屏游戏中不弹出 Dock，可手动把程序标记为游戏 / 非游戏
-- **管理员运行**：图标右键可“以管理员身份运行”，或勾选“每次都以管理员身份运行”（对 exe / lnk / bat / cmd 有效）
 
 ### 🚀 启动台
 
@@ -126,7 +138,9 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 
 ### 🧩 小组件
 
-小组件可以放在 **Dock** 上、**顶部状态栏**，部分还能做成 **桌面卡片**。2.9.3 起整体重做为“一行两个卡片”的样式，图标与设置侧栏统一。
+小组件可以放在 **Dock** 上、**顶部状态栏**，部分还能做成 **桌面卡片**。整体已重做为“一行两个卡片”的样式，图标与设置侧栏统一。
+
+<p align="center"><img src="assets/shots/%E7%8A%B6%E6%80%81%E6%A0%8F%E4%B8%8E%E5%B0%8F%E7%BB%84%E4%BB%B6%E8%AE%BE%E7%BD%AE.jpg" width="820" alt="状态栏与小组件设置"></p>
 
 | 小组件 | 说明 |
 |---|---|
@@ -158,6 +172,8 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 - **12 种卡片**：时钟、日历、资源监视器、网速、电池健康、电源、返回桌面、隐藏桌面图标、课程表、速记、待办、媒体控制
 - 与状态栏、Dock 小组件**同时显示**，互不冲突
 
+<p align="center"><img src="assets/shots/%E6%A1%8C%E9%9D%A2%E5%8D%A1%E7%89%872.jpg" width="520" alt="桌面卡片"></p>
+
 ### 🎵 媒体控制
 
 - 显示正在播放的音频 / 视频**封面**与**进度条**，可拖动跳转
@@ -183,12 +199,16 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 
 ### 🖱 触发角
 
+<p align="center"><img src="assets/shots/%E8%A7%A6%E5%8F%91%E8%A7%92.png" width="520" alt="触发角"></p>
+
 - 屏幕四角可分别设置动作：任务视图、返回桌面、通知中心、启动台、快速备忘录、屏幕保护、关闭显示器、锁定屏幕、截屏、录屏、搜索、控制中心
 - 还可以打开软件 / 文件 / 文件夹 / `ms-settings`、打开链接（可选浏览器）或发送自定义快捷键
 - **触发速度** 100–1500 ms 可调；开启“触发角动画”后屏幕角落浮出半透明扇形与进度
 - 窗口最大化 / 全屏时不会触发；状态栏、自动隐藏的 Dock、任务栏所在的角需要停留更久（约 2.3 倍）
 
 ### 🎨 个性化与主题
+
+<p align="center"><img src="assets/shots/%E4%B8%AA%E6%80%A7%E5%8C%96%E8%AE%BE%E7%BD%AE.jpg" width="680" alt="个性化设置"></p>
 
 - **材质**：磨砂玻璃（实时模糊，支持 Mica）、纯色、Material You 渐变；不透明度、模糊度、圆角可调
 - **图标**：大小、间距、栏内边距、底盘样式与圆角、悬停放大、按压回弹、弹跳
@@ -208,6 +228,14 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 | 低内存优先级 | 启动时声明，内存紧张时系统优先回收本程序的闲置缓存页 |
 | 逐项开关 | 20+ 项高耗能特效各有独立开关，并标注开销等级 |
 
+<p align="center">
+  <img src="assets/shots/%E5%86%85%E5%AD%98%E6%80%A7%E8%83%BD.jpg" width="46%" alt="内存释放" />
+  &nbsp;
+  <img src="assets/shots/MiniDock%E5%B8%B8%E6%80%81%E6%9C%80%E4%BD%8E%E5%8D%A0%E7%94%A8.jpg" width="46%" alt="最低占用" />
+  <br/>
+  <sub>左：内存释放分组 · 右：仅 Dock、纯色背景时的常驻占用</sub>
+</p>
+
 ### 🔧 系统集成
 
 - 开机自启动、全局快捷键（可自定义，含低层键盘钩子兜底）、布局锁定、单实例
@@ -217,6 +245,8 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 - **内置更新检查**：每天最多一次，可选预发布版本，只访问 GitHub Releases 接口
 - **右键菜单配置**：菜单项目、顺序、图标全可调，托盘菜单始终保留“Dock 设置”与“退出 Dock”
 - 资源管理器右键“固定到 MiniDock”；Per-Monitor V2 DPI；UWP 应用与多显示器镜像
+
+<p align="center"><img src="assets/shots/%E7%AE%A1%E7%90%86%E5%91%98%E6%A8%A1%E5%BC%8F.png" width="420" alt="以管理员身份运行"></p>
 
 <a name="shortcuts"></a>
 ## 🕹 操作速查
@@ -235,7 +265,7 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 | 启动台内 | 直接输入搜索；`←` `→` 翻页；`Enter` 启动；`Esc` 关闭 |
 | 顶部状态栏 | 点时间弹日历，点控制中心 / 托盘 / 电量弹对应面板；右键小组件可关闭 |
 
-> 设置里没有的功能（各处右键菜单、手势、快捷键）见文档 [右键菜单与手势](https://wang01116.github.io/MiniDock/docs/#/zh/context-menus)。
+> 设置里没有的功能（各处右键菜单、手势、快捷键）见文档 [右键菜单与手势](https://wang01116.github.io/MiniDock/docs.html#/zh/context-menus)。
 
 <a name="download"></a>
 ## ⬇ 下载
@@ -257,6 +287,8 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 <a name="quickstart"></a>
 ## 🚀 快速上手
 
+<p align="center"><img src="assets/shots/%E5%BC%95%E5%AF%BC%E9%A1%B5%E9%9D%A2.jpg" width="720" alt="首次使用引导"></p>
+
 1. 下载并解压，把 `MiniDock.exe` 放到任意目录（建议非系统盘，如 `D:\Apps\MiniDock`），双击运行
 2. **首次引导**会分页介绍，可跳过；选择一种使用方式一键套用：
 
@@ -273,17 +305,17 @@ MiniDock 把 **Dock**、**macOS 式顶部状态栏** 和 **桌面卡片** 做轻
 <a name="docs"></a>
 ## 📚 使用文档
 
-完整文档：[wang01116.github.io/MiniDock/docs](https://wang01116.github.io/MiniDock/docs/)（简体中文 / English）
+**完整文档：[wang01116.github.io/MiniDock/docs.html](https://wang01116.github.io/MiniDock/docs.html)**（简体中文 / English，单文件，可按页搜索）
 
 | 想做的事 | 去哪里看 |
 |---|---|
-| 5 分钟用起来 | [快速上手](https://wang01116.github.io/MiniDock/docs/#/zh/quickstart) |
-| 把小组件铺到桌面 | [桌面卡片](https://wang01116.github.io/MiniDock/docs/#/zh/desktop-cards) |
-| 设置屏幕四角 | [触发角](https://wang01116.github.io/MiniDock/docs/#/zh/hot-corners) |
-| 媒体封面与播放控制 | [媒体控制](https://wang01116.github.io/MiniDock/docs/#/zh/media) |
-| 把内存和 CPU 压到最低 | [性能](https://wang01116.github.io/MiniDock/docs/#/zh/performance) |
-| 弄懂右键、中键、手势 | [右键菜单与手势](https://wang01116.github.io/MiniDock/docs/#/zh/context-menus) |
-| 备份 / 迁移配置 | [关于（配置与备份）](https://wang01116.github.io/MiniDock/docs/#/zh/about) |
+| 5 分钟用起来 | [快速上手](https://wang01116.github.io/MiniDock/docs.html#/zh/quickstart) |
+| 把小组件铺到桌面 | [桌面卡片](https://wang01116.github.io/MiniDock/docs.html#/zh/desktop-cards) |
+| 设置屏幕四角 | [触发角](https://wang01116.github.io/MiniDock/docs.html#/zh/hot-corners) |
+| 媒体封面与播放控制 | [媒体控制](https://wang01116.github.io/MiniDock/docs.html#/zh/media) |
+| 把内存和 CPU 压到最低 | [性能](https://wang01116.github.io/MiniDock/docs.html#/zh/performance) |
+| 弄懂右键、中键、手势 | [右键菜单与手势](https://wang01116.github.io/MiniDock/docs.html#/zh/context-menus) |
+| 备份 / 迁移配置 | [关于（配置与备份）](https://wang01116.github.io/MiniDock/docs.html#/zh/about) |
 
 ## 🍃 低占用
 
@@ -339,7 +371,7 @@ MiniDock/
 ├─ MiniDock-source/        # 源码（minidock.c、modules/、res/、build.bat）
 ├─ assets/ico/             # Logo 与图标
 ├─ assets/shots/           # 截图
-├─ docs/                   # GitBook 风格使用文档（中 / 英）
+├─ docs.html               # 单文件使用文档（中 / 英）
 ├─ index.html              # 官网（GitHub Pages）
 ├─ README.md / README_en.md
 └─ LICENSE
@@ -394,7 +426,6 @@ MiniDock/
 <summary><b>被清理工具关掉了？</b></summary>
 
 在“通用”页开启“防止被清理工具关闭”，会启动一个约 1 MB 的守护进程。
-
 </details>
 
 更多问题请到 [Issues](https://github.com/wang01116/MiniDock/issues) 反馈，或加入 [Discussions](https://github.com/wang01116/MiniDock/discussions)。
