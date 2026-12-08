@@ -1,350 +1,418 @@
-<!--
-  Maintainer notes (check before publishing):
-  1. Logo path above points to docs/logo-128.png — update the raw.githubusercontent.com URL if your repository uses another path;
-  2. Language switch points to README.md / README.en.md — adjust if your filenames differ;
-  3. Download links: GitHub Releases and the Quark mirror;
-  4. Website: https://wang01116.github.io/MiniDock
--->
-
 <div align="center">
 
-<img src="assets/logo-128.png" width="96" alt="MiniDock" />
+<img src="assets/ico/logo-128.png" width="112" alt="MiniDock Logo" />
 
 # MiniDock
 
-**A ~400 KB Dock and macOS-style top status bar for Windows**
+**A tiny, deeply customizable Dock, macOS-style top status bar and desktop cards for Windows**
 
-Hand-written in C with Win32 + GDI+. No Electron, no .NET, no VC++ runtime — a single portable executable.
+Hand-written in C + Win32 + GDI+ · no Electron / .NET / VC++ runtime · single portable exe · MIT
 
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4?logo=windows&logoColor=white)](#-system-capabilities)
-[![Size](https://img.shields.io/badge/size-~400%20KB-2ea44f)](#-ultra-low-footprint)
-[![Language](https://img.shields.io/badge/C%20%2B%20Win32-native-555)](#-tech-stack)
-[![License](https://img.shields.io/badge/license-see%20LICENSE-lightgrey)](#-license)
+<!-- Status badges -->
+<p>
+  <a href="https://github.com/wang01116/MiniDock/releases/latest"><img src="https://img.shields.io/badge/version-2.9.3-2F6BFF?style=flat-square" alt="Version"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Platform">
+  <img src="https://img.shields.io/badge/size-%3C1%20MB-8b5cf6?style=flat-square" alt="Size">
+  <img src="https://img.shields.io/badge/language-C%20%2B%20Win32-555?style=flat-square" alt="Language">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/wang01116/MiniDock?style=flat-square&color=22c55e" alt="License"></a>
+  <a href="https://github.com/wang01116/MiniDock/stargazers"><img src="https://img.shields.io/github/stars/wang01116/MiniDock?style=flat-square&logo=github&color=FFD166" alt="Stars"></a>
+  <a href="https://github.com/wang01116/MiniDock/releases"><img src="https://img.shields.io/github/downloads/wang01116/MiniDock/total?style=flat-square&color=2F6BFF" alt="Downloads"></a>
+  <a href="https://github.com/wang01116/MiniDock/issues"><img src="https://img.shields.io/github/issues/wang01116/MiniDock?style=flat-square" alt="Issues"></a>
+</p>
 
-[简体中文](README.md) · [English](README.en.md) · [Website](https://wang01116.github.io/MiniDock) · [Download](#-download--install)
+<!-- Tab bar: each badge jumps to a section -->
+<p>
+  <a href="#overview"><img src="https://img.shields.io/badge/Overview-2F6BFF?style=flat-square" alt="Overview"></a>
+  <a href="#features"><img src="https://img.shields.io/badge/Features-2F6BFF?style=flat-square" alt="Features"></a>
+  <a href="#whatsnew"><img src="https://img.shields.io/badge/Whats%20new-7A5CFF?style=flat-square" alt="What's new"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Download-22c55e?style=flat-square" alt="Download"></a>
+  <a href="#quickstart"><img src="https://img.shields.io/badge/Quick%20start-F0A13A?style=flat-square" alt="Quick start"></a>
+  <a href="#docs"><img src="https://img.shields.io/badge/Docs-555?style=flat-square" alt="Docs"></a>
+  <a href="#build"><img src="https://img.shields.io/badge/Build-555?style=flat-square" alt="Build"></a>
+  <a href="#faq"><img src="https://img.shields.io/badge/FAQ-555?style=flat-square" alt="FAQ"></a>
+  <sub>← click a tab to jump</sub>
+</p>
 
-<!-- Language switch: replace README.md / README.en.md above if your files use different names. -->
-| ![1](assets/img/1.jpg) | ![2](assets/img/2.jpg) | ![3](assets/img/3.jpg) | ![4](assets/img/4.jpg) |
-| :---: | :---: | :---: | :---: |
-| ~ | Search | ~ | ~ |
+<p>
+  <a href="README.md">简体中文</a> ·
+  <a href="README_en.md">English</a> ·
+  <a href="https://wang01116.github.io/MiniDock">Website</a> ·
+  <a href="https://wang01116.github.io/MiniDock/docs/#/en/">Docs</a> ·
+  <a href="#download">Download</a>
+</p>
+
+`dock` `windows-11` `windows-10` `status-bar` `desktop-widgets` `launchpad` `macos-style` `win32` `gdi-plus` `lightweight` `portable` `customizable` `open-source`
 
 </div>
 
----
+> [!TIP]
+> On **Windows 11 26H2**, moving the system taskbar to the top and using small taskbar icons pairs nicely with MiniDock's status bar.
+> Game-related features are the least polished part — feedback is welcome.
 
-## 📖 Table of Contents
+<!-- Screenshots -->
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="assets/shots/%E9%80%9A%E7%94%A8%E8%AE%BE%E7%BD%AE.jpg" alt="Settings" /><br/><sub>Settings · every option carries a cost label</sub></td>
+    <td align="center" width="50%"><img src="assets/shots/%E5%90%AF%E5%8A%A8%E5%8F%B0.jpg" alt="Launchpad" /><br/><sub>Launchpad and search engines</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/shots/%E7%8A%B6%E6%80%81%E6%A0%8F%E8%AE%BE%E7%BD%AE.jpg" alt="Status bar" /><br/><sub>Top status bar · labels and widgets</sub></td>
+    <td align="center"><img src="assets/shots/%E6%8E%A7%E5%88%B6%E4%B8%AD%E5%BF%83.jpg" alt="Control center" /><br/><sub>Control center · drag and resize cards</sub></td>
+  </tr>
+</table>
 
-- [Introduction](#-introduction)
-- [Features](#-features)
-  - [Dock](#dock)
-  - [Launchpad](#-launchpad)
-  - [Top Status Bar & Widgets](#-top-status-bar--widgets)
-  - [System Integration](#-system-integration)
-  - [Settings](#-settings)
-- [System Capabilities](#-system-capabilities)
-- [Visuals & Animations](#-visuals--animations)
-- [Ultra-low Footprint](#-ultra-low-footprint)
-- [ & Install](#---install)
-- [Usage](#-usage)
-- [Quick Start](#-quick-start)
-- [Build from Source](#-build-from-source)
-- [Configuration](#-configuration)
-- [Project Layout](#-project-layout)
-- [Tech Stack](#-tech-stack)
-- [FAQ](#-faq)
-- [License](#-license)
-- [Credits](#-credits)
+<a name="overview"></a>
+## 📖 Overview
 
----
+MiniDock keeps three things small and thorough: a **Dock**, a **macOS-style top status bar** and **desktop cards**, built only for Windows.
 
-## 🌟 Introduction
+1. **Dock** — pin apps, folders, files, links and running windows to a screen edge;
+2. **Status bar** — clock, notifications, control center, tray, battery and IME at the top of the screen;
+3. **Desktop cards** — put widgets on the desktop and read them at a glance.
 
-MiniDock brings two things from macOS to Windows and does them properly: a **Dock** for your apps and windows, and a **top status bar** for time, control center, tray, battery and system stats.
+Everything visual and behavioural is adjustable — icon size, hover zoom, background material, reflection, running dots, minimize animation, launchpad layout, widgets, context menus — and **every expensive effect can be switched off individually**.
 
-It is not an "everything suite". It is deliberately small, native and controllable:
+| | |
+|---|---|
+| 🪶 **Tiny** | One `MiniDock.exe`, about **314 KB** packed (under 1 MB unpacked); double-click and run |
+| 🍃 **Light** | No idle animation timers; working set is returned when idle; **~1 MB private memory** at minimum, ~0.3 % idle CPU with the default setup |
+| 🎛 **Customizable** | 12 settings pages, hundreds of options, per-page import / export and reset |
+| 🧩 **Native** | Win32 + GDI+, per-monitor V2 DPI, no third-party UI framework |
+| 🛡 **Clean** | No service, no driver; opt-in log contains no window titles, paths or typed text |
+| 🆓 **Open source** | MIT — build, modify and redistribute freely |
 
-- 🪶 **Light** — single file, no installer, no services, no registry footprint
-- 🎛 **Controllable** — 20+ high-cost effects can be disabled individually; low / balanced / high presets
-- 🧩 **Native** — pure Win32 + GDI+, Per-Monitor V2 DPI, no UI framework or web runtime
-- 🆓 **Open source** — build it, modify it, ship it
+<a name="whatsnew"></a>
+## ✨ What's new in 2.9.3
 
-> Website: <https://wang01116.github.io/MiniDock>
+> Full notes: [Releases](https://github.com/wang01116/MiniDock/releases).
 
----
+| Feature | In one line |
+|---|---|
+| 🖼 **Desktop cards** | Widgets become desktop cards in `2×2` / `4×2` / `4×4`, combinable, stackable, snapping to a grid |
+| 🎵 **Media control** | Cover art, play/pause, previous/next, seek, volume and output device — on the Dock, status bar and desktop cards |
+| 🖱 **Hot corners** | Give each screen corner an action: task view, launchpad, show desktop, lock, screenshot… hold to trigger |
+| 🧠 **Memory release** | Frees memory only while idle: adjustable auto release, "release now", low memory priority, plus GDI / USER / handle readouts |
+| 👋 **First-run wizard** | Paged introduction you can skip; apply "Dock only" or "Dock + status bar" in one click |
+| 🛡 **Run as administrator** | Right-click any Dock icon or app-group item: run as admin once, or **always** |
+| 🎨 **Unified Fluent icons** | One 24-grid line icon set across the settings sidebar, power menu, context menus and widget library |
+| ⋮⋮ **Drag to reorder** | Menu order, search engines, tabs, status-bar labels and custom widgets reorder by dragging the handle |
 
+**Also fixed**: Dock stutter with a huge recycle bin, TIM losing activation in the background, status-bar "smart hide" jitter, status-bar labels occasionally failing, maximize-avoidance misses, boot-time frost flicker, window snap breaking while dragging, network widget over-counting 4 GB on wrap-around, and more.
+
+<a name="features"></a>
 ## 🧱 Features
 
-### Dock
+### 🖥 Dock
 
-- Pin **applications, folders, URLs and Start-menu apps**; drag them in from Explorer or Start
-- **Merge or separate windows**: one icon per app, or one icon per document / Explorer window
-- **Window previews** with live DWM thumbnails, multi-window layout, click to focus
-- **App groups**: drop icons together, rename, change icon, background color and opacity, reorder
-- **Folder arc fan**: adjustable curvature (0 = vertical), drag files out, context menu, sorting
-- **Quick notes**: rich text, temporary storage, export to txt / Markdown
-- **Temporary scratch group** for files you are working on; cleared on restart
-- **Running indicators**: bars or dots, color / style / size configurable
-- **Taskbar control**: hide / auto-hide / permanently hide; hold Ctrl at the edge to peek; restoring returns your original taskbar settings
-- **Multi-monitor**: fixed monitor, follow the mouse, or **show on every monitor** (per-monitor mirroring, DPI-aware placement)
+- **Pin anything**: apps, files, folders, URLs, Start-menu entries — drag them in, or right-click "Pin to MiniDock" in Explorer
+- **Window handling**: click to switch, click again to minimize; hover for live DWM thumbnails; middle-click or `Shift + click` opens a new instance
+- **Merged / separate**: one icon per app, or one icon per Office document and per Explorer window
+- **App groups**: drop an icon onto another and hold — grid or list, custom icon and background, drag files out
+- **Folder fan**: recent files fanned out with adjustable arc, direction, spacing and label colors; grid view also available
+- **Temporary group**: holds today's files and clears itself on restart
+- **Look**: frosted glass / solid / Material You gradient, macOS icon plates, reflections, running dots, dark-mode icons
+- **Placement**: bottom / top / left / right; always visible, auto-hide, smart hide
+- **Multi-monitor**: one display, follow the pointer, or mirror on every display
+- **Taskbar control**: keep / auto-hide / **hide permanently** (hold `Ctrl` to peek); make the taskbar plate **fully transparent** while icons stay opaque
+- **Game guard**: no Dock pop-up over full-screen games; mark programs as game / non-game
+- **Run as admin**: single or always, for exe / lnk / bat / cmd
 
 ### 🚀 Launchpad
 
-- Full-screen grid or a **compact launchpad** window; both share apps, tags and background settings
-- Type to search, Enter to launch, Esc to close; IME composition is positioned inside the search field
-- **Built-in search engine bar**: Bing, Baidu, Google, Yandex, DuckDuckGo, Yahoo, Sogou, 360, Ecosia, Bilibili, GitHub, CNKI, YouTube
-  - Enable / disable, **reorder, recolor, rename, delete**
-  - **Custom engines** (name + URL template with `%s` + color)
-  - Bind each engine to Edge / Chrome / Firefox / the default browser
-- Tag categories with drag-to-reorder, rename and delete; search bar sits above the tag row
+- **Full-screen launchpad** and a **compact launchpad** (centered, default `Ctrl + Alt + Space`, rebindable)
+- First row = pinned + recently used; type to search, `Enter` to launch, `Esc` to close, IME-aware
+- **Tabs**: up to 8, drag to reorder, rename, recolor; drop an icon on another to make a folder
+- **Search engine bar**: Bing, Baidu, Google, CNKI, GitHub, Bilibili and more; enable, reorder, recolor, rename, delete; custom engines with `%s`, each with its own browser
 
-### 📊 Top Status Bar & Widgets
+### 🧩 Widgets
 
-A macOS-style top bar, or Dock widgets if you prefer:
+Widgets live on the **Dock**, in the **top status bar**, and some can become **desktop cards**. 2.9.3 reworked them into a "two cards per row" layout with the unified icon set.
 
-- Time & date (lunar calendar, sexagenary cycle, seconds, fonts and colors)
-- Control center (Wi-Fi, Bluetooth, dark mode, location, mute, volume, battery)
-- Notifications (takes over taskbar flashing / unread hints, click to jump)
-- Resource monitor (CPU / memory / disk)
-- Timer & to-do, focus modes, system tray, power menu
-- **Battery health**: design capacity, full-charge capacity, health, cycle count via WMI; missing fields are shown as "Unavailable", never estimated
-- **IME widget**: shows 中 / EN and toggles input method; independent switch and works on the Dock without the top bar
-- Widgets support **double width**, merged capsules, left/right placement and ordering
+| Widget | Notes |
+|---|---|
+| Clock & date | Lunar date, seconds, weekday, formats; refresh every 20 s (1 s with seconds) |
+| Notifications | Takes over taskbar flashes / unread requests, red dots, click to jump |
+| Control center | Wi-Fi, Bluetooth, dark mode, location, mute, plus volume and battery |
+| Resource monitor | CPU / memory / disk with details and graphs |
+| Network speed | Live up/down speed with unit switching |
+| Battery health | Capacity, health, design capacity, cycle count — read from Windows, never estimated |
+| Media control | Cover art, transport, seek, volume, output device |
+| System tray | MiniDock's own tray panel: every tray icon incl. hidden ones, including apps pinned to the taskbar |
+| Focus modes | Switch whole Dock layouts (work / dev / gaming…) with separately saved configs |
+| IME | Shows 中 / EN, click to toggle |
+| Privacy indicators | Lights up when location / camera / microphone is in use |
+| Notes | Rich-text scratch notes, export to txt |
+| Timer / to-do | Countdown, stopwatch, to-do list with autosave |
+| Power | Shutdown, restart, sleep, lock — one click |
+| Hide desktop icons | Toggle desktop icons on and off |
 
-### 🧷 System Integration
+Merge into one capsule, double width, group, move left/right; when the Dock sits on a side edge they collapse into one entry.
 
-- **WeChat / QQ tray wake**: click the Dock icon to bring back the real, interactive chat window
-- **Launch when not signed in**: if only background processes exist, the login window is started
-- **Strict app-family matching**: WeChat lights up only WeChat, QQ only QQ — no false running dots
-- **Maximized-window avoidance** (optional)
-- Auto-start, global hotkeys, layout lock
-- **Config import / export** for settings, Dock contents and launchpad data
-- **Diagnostic log**: off by default, opt-in, events and error codes only — no titles, paths, input or screenshots
+### 🖼 Desktop cards
 
-### ⚙ Settings
+- **Three sizes**: `2×2`, `4×2`, `4×4`; the schedule card also has an extra-large size for a full week
+- **Material**: solid (separate dark / light colors) or frosted glass (blur), adjustable opacity and corner radius
+- **Placement**: drag anywhere, snap to the desktop grid on release
+- **Combine / stack**: combine widgets into other sizes; stack cards and switch with the **mouse wheel**; "Collect" tiles them into one big card
+- **Direct control**: buttons and lists on a card are usable immediately
+- **12 card types**: clock, calendar, resource monitor, network, battery health, power, show desktop, hide desktop icons, schedule, notes, to-do, media control
+- Shown **alongside** the status bar and Dock widgets, no conflict
 
-Custom-drawn, Mica backdrop, follows system light/dark, with search and per-page reset:
+### 🎵 Media control
 
-- General / Personalization / Position & Displays / Interactions / Status Bar & Widgets / Icons / Context Menu / Performance / About
-- Each page supports **export / import this page** and **restore this page's defaults**
-- Dedicated sub-pages for launchpad, search engines and battery
+- Cover art, a draggable **progress bar**, play/pause, previous/next, list / shuffle / repeat, mute and volume
+- **Output device switching** between speakers and headphones
+- Click the playing app to open it
+- Single width = icon only on the Dock; double width = full controls; three desktop-card sizes plus a sub-page for material / blur / opacity
 
----
+### 🍎 Top status bar
 
-## 🪟 System Capabilities
+- Left: MiniDock menu (about, settings, sleep, restart, shutdown, lock, sign out); right: widgets
+- Frosted or solid material, corner radius, height, spacing, floating, always visible / auto-hide / smart hide
+- Avoids desktop icons and maximized windows; turns opaque when maximized
+- **Custom labels and label groups**: text or icon labels on the right that open URLs, files, settings pages, send shortcuts or run commands; grouped menus and drag-to-reorder
 
-| Capability | Details |
-| --- | --- |
-| Native Win32 | Pure Win32 + GDI+, no Electron / .NET / Qt / browser engine |
-| Single portable exe | ~400 KB, runs from any folder |
-| Per-Monitor V2 DPI | Consistent window, icon and font sizing across mixed scaling |
-| AppBar integration | Reserves desktop space so maximized windows avoid the Dock |
-| WinEvent hooks | Snapshot-based minimize / restore without blocking the target window |
-| WMI battery data | Reads design capacity, full-charge capacity and cycle count from firmware |
-| UI Automation | Wakes tray apps by invoking the taskbar button, without moving the real cursor |
-| Single instance + hotkey | Re-launch summons the existing instance; hotkey is configurable |
-| Config & logs | Portable ini; optional, size-capped diagnostic log |
+### 🎛 Control center
 
----
+| Built-in cards | |
+|---|---|
+| Wi-Fi, Bluetooth, airplane, location, power saver, hotspot, do-not-disturb, dark mode | Mute, screenshot, voice input, screen recording, multi-display, audio output, touchscreen, OCR, click |
 
-## 🎨 Visuals & Animations
+Plus volume, brightness and battery; cards can be dragged, resized (`1×1` / `1×2` / `1×4`), added or removed, with **custom controls** (icon, color, action) and full layout export / import.
 
-- **Snapshot genie**: minimize and restore fold the same snapshot into / out of the Dock icon; Electron and Explorer are covered by fallback capture; no first-frame flash, consistent aspect on restore
-- **Frosted / frozen / solid / gradient** Dock and launchpad backdrops
-- **Icon reflections, hover zoom, press feedback, tooltips** — each individually switchable
-- **Status bar motion**: hover/press transitions, capsule expansion, control-center popover
-- **Mica settings window**, following system theme
-- **Frame pacing** aligned to the monitor refresh rate via `DwmFlush`; no idle animation timers
+### 🖱 Hot corners
 
----
+- Assign an action per corner: task view, show desktop, notifications, launchpad, quick memo, screensaver, turn off display, lock, screenshot, recording, search, control center
+- Or open an app / file / folder / `ms-settings`, open a link (with browser choice) or send a custom shortcut
+- **Trigger delay 100–1500 ms**; optional wedge animation shows the trigger area and progress
+- Never fires when a window is maximized or full-screen; corners occupied by the status bar, an auto-hidden Dock or the taskbar need ~2.3× longer
 
-## 🍃 Ultra-low Footprint
+### 🎨 Personalization
 
-- **Size**: ~400 KB regular build, ~190 KB with UPX
-- **Working set**: returned right after startup and then every 10 seconds when idle — single-digit MB at rest
-- **Private memory**: roughly 14–16 MB
-- **No idle animation timers**: no periodic repaint when nothing happens
-- **On-demand subsystems**: status bar, guardian, mirror windows and engine bar are only created when enabled
-- **Eco mode**: one switch disables frosting, previews, reflections and animations; optional low-battery automation
-- **Presets**: low / balanced / high resource, plus 20+ individual toggles
+- **Material**: frosted glass (real-time blur, Mica), solid, Material You gradient; opacity, blur, radius
+- **Icons**: size, spacing, padding, plate style and radius, hover zoom, press feedback, bounce
+- **Background**: accent from the system, per-color opacity, gradient angle, 3D shelf (angle, thickness, shadow, pattern)
+- **Reflection**: length, gap, opacity, gradient mode — outside, inside or in the shelf
+- **Dark icons**: follow the system theme or a time range, per-app overrides
+- **Theme**: light / dark / follow system, for the settings window and context menus separately
 
----
+### ⚡ Performance & memory
 
-## 📥 Download & Install
+| | |
+|---|---|
+| Live usage | Memory (working set / private) and **system objects (GDI / USER / handles)** to spot leaks |
+| Three presets | Low resource / Balanced (recommended) / High |
+| Eco mode | One click disables frost, previews, minimize animation and menu blur; auto-eco on low battery |
+| Memory release | Auto release while idle (3–60 s), **release now**, again every 3 minutes while idle, never while the launchpad is open |
+| Low memory priority | Declared at launch so Windows reclaims this process's idle pages first |
+| Per-effect switches | 20+ expensive effects with individual switches and cost labels |
 
-- [GitHub Releases](https://github.com/wang01116/MiniDock/releases/tag/v2.6.1_EN)
+### 🔧 System integration
 
-**Install**
+- Autostart, global hotkey (rebindable, low-level keyboard hook fallback), layout lock, single instance
+- **Guardian** restarts the app if a cleaner tool kills it (~1 MB)
+- **Portable mode**: drop a `MiniDock.portable` file next to the exe
+- **Config**: export / import everything, one page, Dock styles or the control center; per-page reset
+- **Built-in update check**: at most once a day, optional pre-releases, only talks to the GitHub Releases API
+- **Context-menu configuration**: items, order and icons are all adjustable; tray menus always keep "Dock settings" and "Exit Dock"
+- "Pin to MiniDock" in Explorer, per-monitor V2 DPI, UWP apps, multi-monitor mirroring
 
-1. Download `MiniDock.exe` (or the compressed build);
-2. Put it anywhere (a non-system drive is recommended);
-3. Double-click to run — no installer, no admin rights;
-4. Configuration is created next to the exe, or under `%APPDATA%\MiniDock` if redirected.
+<a name="shortcuts"></a>
+## 🕹 Cheat sheet
 
-> Windows 10 / 11 x64. Some materials (Mica) require Windows 11 22H2+.
+| Action | Effect |
+|---|---|
+| Left-click an icon | Launch / switch; click again to minimize when it is in front |
+| Middle-click / `Shift + click` | Open another instance |
+| Right-click an icon | Open, rename, change icon, copy, run as admin, add separator, remove from Dock… |
+| Right-click empty Dock | New shortcut / app group / temporary group, merge or separate windows, notes, autostart, task manager, Dock settings, quit |
+| Drag an icon | Reorder; hold on another icon to create an app group |
+| Hover an icon | Zoom, label, window previews (middle-click a preview to close that window) |
+| `Ctrl + Alt + D` | Show / hide the Dock (default, rebindable) |
+| `Ctrl + Alt + Space` | Compact launchpad (default, rebindable) |
+| Hold `Ctrl` at the screen edge | Reveal a permanently hidden taskbar |
+| Launchpad | Type to search; `←` `→` pages; `Enter` launches; `Esc` closes |
+| Status bar | Click the clock for the calendar, control center / tray / battery for their panels; right-click a widget to hide it |
 
----
+> Everything that is not in settings (context menus, gestures, hotkeys) is documented in [Context menus & gestures](https://wang01116.github.io/MiniDock/docs/#/en/context-menus).
 
-## 🕹 Usage
+<a name="download"></a>
+## ⬇ Download
 
-| Action | Result |
-| --- | --- |
-| Left-click a Dock icon | Launch / switch; click again to minimize |
-| Right-click a Dock icon | Open, reveal in Explorer, copy path, add to tray residents, remove |
-| Drag an icon | Reorder; drop onto another icon to create a group |
-| Hover an icon | Zoom, label, window preview |
-| Right-click empty Dock area | Settings, layout lock, quit |
-| Global hotkey | Show / hide the Dock (editable) |
-| Top status bar | Click time for calendar, control center / tray / battery for panels |
-| Launchpad | Type to search; click an engine chip, press Enter to search with it |
-| Compact launchpad | Click outside to close; right-click apps to pin / remove |
+| Channel | Notes | Link |
+|---|---|---|
+| **GitHub Releases** | Official releases with full notes | [Latest release](https://github.com/wang01116/MiniDock/releases/latest) |
+| **Quark Drive** | Faster in mainland China, mirrors GitHub | [pan.quark.cn/s/d0fc740de21a](https://pan.quark.cn/s/d0fc740de21a) |
 
----
+- Release notes for every version: [Releases](https://github.com/wang01116/MiniDock/releases) and the [website download section](https://wang01116.github.io/MiniDock/#download)
+- The app has a **built-in update check**: at most once a day by default, optional pre-releases, GitHub Releases only, nothing uploaded
 
-## ⚡ Quick Start
+### 💻 Requirements
 
-1. **Run** `MiniDock.exe` — the Dock appears at the bottom;
-2. **Add apps** by dragging shortcuts, folders or URLs onto the Dock;
-3. **Organize**: drag to reorder; drop icons together to make groups;
-4. **Status bar**: Settings → Status Bar & Widgets, enable the top bar and pick widgets;
-5. **Tune**: Settings → Performance, choose low / balanced / high, or disable individual effects.
+- Windows 10 / 11, x64 (low memory priority needs Windows 8+)
+- Mica and similar materials need Windows 11 22H2+; older builds fall back to solid / frosted
+- "Taskbar at the top of the screen" requires Windows 11 26H2 (build 26300) or newer
 
----
+<a name="quickstart"></a>
+## 🚀 Quick start
 
-## 🔧 Build from Source
+1. Download, extract and put `MiniDock.exe` anywhere (a non-system drive such as `D:\Apps\MiniDock` is fine), then double-click it
+2. The **first-run wizard** explains the essentials and can be skipped; pick one of two presets:
 
-**Requirements**
+   | Mode | What it applies |
+   |---|---|
+   | **Dock only** | Frosted material; status bar off; maximize avoidance; frosted context menus; Recycle Bin / Explorer / Launchpad pinned; system taskbar untouched; widgets on the right of the Dock |
+   | **Dock + status bar** | Both visible; status bar always on; notifications / clock / battery health / IME / control center / tray enabled right to left |
 
-- Windows 10 / 11 x64
-- MinGW-w64 x86_64 (`gcc` + `windres`)
+3. Drag desktop shortcuts, folders or URLs onto the Dock; drag to reorder, hold on another icon to create an app group
+4. Right-click the Dock or the tray icon → **Dock settings**; enable the status bar under "Widgets" and add desktop cards under "Desktop cards"
+5. Pick **Low resource / Balanced / High** on the Performance page, then fine-tune
+6. To replace the taskbar entirely, set it to **hide permanently** on the General page and hold `Ctrl` to peek
 
-**Build**
+<a name="docs"></a>
+## 📚 Documentation
 
-```bat
-windres -O coff res/app.rc -o build_res.o -Ires
-gcc -Oz -fno-ident -fno-unwind-tables -fno-asynchronous-unwind-tables ^
-    -fmerge-all-constants -fno-math-errno -mno-stack-arg-probe -fno-jump-tables ^
-    -mwindows -s -static-libgcc ^
-    -Wl,--gc-sections,--file-alignment=512 ^
-    -o MiniDock.exe minidock.c modules\battery_health\battery_health.c build_res.o ^
-    -lgdiplus -lole32 -loleaut32 -lshell32 -lshlwapi -luser32 -lgdi32 ^
-    -lcomctl32 -lcomdlg32 -luuid -lwbemuuid -lurlmon -lversion -ldwmapi ^
-    -ladvapi32 -lpsapi -luxtheme -liphlpapi -limm32 -lwtsapi32 -lpowrprof ^
-    -lmsimg32 -lwinmm -luiautomationcore
-```
+Full docs: [wang01116.github.io/MiniDock/docs](https://wang01116.github.io/MiniDock/docs/) (简体中文 / English)
 
-> The bundled `build.bat` contains equivalent flags. Avoid `-ffunction-sections -fdata-sections` together with `--file-alignment=512`: the executable becomes several times larger.
+| I want to… | Read |
+|---|---|
+| Get going in 5 minutes | [Quick start](https://wang01116.github.io/MiniDock/docs/#/en/quickstart) |
+| Put widgets on the desktop | [Desktop cards](https://wang01116.github.io/MiniDock/docs/#/en/desktop-cards) |
+| Configure screen corners | [Hot corners](https://wang01116.github.io/MiniDock/docs/#/en/hot-corners) |
+| Control media playback | [Media control](https://wang01116.github.io/MiniDock/docs/#/en/media) |
+| Minimize CPU / memory | [Performance](https://wang01116.github.io/MiniDock/docs/#/en/performance) |
+| Learn the context menus and gestures | [Context menus & gestures](https://wang01116.github.io/MiniDock/docs/#/en/context-menus) |
+| Back up / migrate settings | [About (config & backup)](https://wang01116.github.io/MiniDock/docs/#/en/about) |
 
----
+## 🍃 Light on resources
 
-## ⚙ Configuration
+- No idle animation timers: nothing repaints while static; animation frames align to the display refresh via `DwmFlush`
+- The working set is returned once after start-up and periodically while idle; **~1 MB private memory** at minimum
+- Status bar, guardian, mirrored windows and engine bar are only created when enabled
+- The Performance page shows memory and system objects live, with a cost label next to every switch
 
-- File: `MiniDock.ini` (next to the exe; `%APPDATA%\MiniDock\location.txt` can redirect it)
-- Sections cover Dock appearance and behavior, position and monitors, animation, status bar and widgets, launchpad, search engines, battery, performance
-- Settings pages support **export / import this page**; About supports **full config export** and **restore defaults**
-- Diagnostic log is opt-in, size-capped (~2 MiB), exportable / clearable
+## 🆚 How it compares
 
-**Search engine example**
+| | **MiniDock** | MyDockFinder | BitDock | Windows taskbar |
+|---|---|---|---|---|
+| Focus | Minimal Dock + status bar + desktop cards | Full macOS conversion | Desktop beautification | Built in |
+| Open source | ✅ MIT | ❌ | ❌ | — |
+| Size | Single file < 1 MB | See vendor | See vendor | — |
+| Runtime | None (pure Win32) | See vendor | See vendor | — |
+| Portable | ✅ | See vendor | See vendor | — |
+| Per-effect switches | ✅ 20+ and three presets | See vendor | See vendor | N/A |
+
+> This is a positioning-level comparison; third-party details change often — check their docs.
+
+## 🗂 Config & data
+
+- Stored in `%APPDATA%\MiniDock\MiniDock.ini` by default, so re-downloading the exe never loses settings
+- **Portable mode**: create a file named `MiniDock.portable` next to the exe and settings move there
+- Export / import **everything, one page, Dock styles or the control center**, and change the config location
+- The diagnostic log is off by default; when enabled it records runtime events and error codes only — no window titles, paths or typed text
 
 ```ini
 [SearchEngines]
-Count=2
-Name0=Bing
-Url0=https://www.bing.com/search?q=%s
-Color0=0x66B4F0F7
-On0=1
-Browser0=0
-Name1=My engine
-Url1=https://example.com/search?q=%s
-Color1=0xFF3A6EA5
-On1=1
-Browser1=2
+Count=1
+Name0=My engine
+Url0=https://example.com/search?q=%s
+Browser0=2
 ```
 
-> `%s` is the query placeholder; `Browser` 0 = default, 1 = Edge, 2 = Chrome, 3 = Firefox.
+<a name="build"></a>
+## 🔧 Build from source
 
----
+You need Windows + MinGW-w64 (x86_64 with `gcc` and `windres`).
 
-## 📁 Project Layout
+```bat
+:: run inside the source folder (uses ..\_toolchain\mingw64 first, then gcc from PATH)
+build.bat
+```
 
-```text
+The output is `MiniDock.exe` (~640 KB, ~314 KB after UPX). Core files: `minidock.c`, `modules/battery_health`, `modules/temperature`, `res/`.
+
+## 📁 Repository layout
+
+```
 MiniDock/
-├─ minidock.c                 # main program (single file)
-├─ modules/
-│  └─ battery_health/         # WMI battery-health module (.c / .h)
-├─ res/
-│  ├─ app.rc                  # resources (icon / version info / manifest)
-│  ├─ app.manifest            # DPI awareness and compatibility
-│  └─ app.ico                 # application icon
-├─ build.bat                  # build script
-├─ README.md                  # Chinese README
-└─ README.en.md               # this file
+├─ MiniDock-source/        # source (minidock.c, modules/, res/, build.bat)
+├─ assets/ico/             # logo and icons
+├─ assets/shots/           # screenshots
+├─ docs/                   # docsify documentation (zh / en)
+├─ index.html              # website (GitHub Pages)
+├─ README.md / README_en.md
+└─ LICENSE
 ```
 
----
-
-## 🧰 Tech Stack
-
-- **Language**: C (MinGW-w64 GCC)
-- **UI**: Win32 + GDI+ custom drawing, double buffering and layered windows
-- **System APIs**: AppBar, WinEvent hooks, DWM (Mica / thumbnails), WMI, UI Automation, Shell
-- **Build**: windres + gcc, statically linked, no external runtime
-- **Output**: one `MiniDock.exe` (optionally UPX-compressed)
-
----
-
+<a name="faq"></a>
 ## ❓ FAQ
 
 <details>
-<summary>Do I need .NET or the VC++ runtime?</summary>
+<summary><b>Do I need the .NET or VC++ runtime?</b></summary>
 
-No. The executable is statically linked and only uses the Win32/GDI+ components that ship with Windows.
-
+No. The binary is statically linked and only uses Win32 and GDI+ that ship with Windows.
 </details>
 
 <details>
-<summary>Does it write to the registry or install services?</summary>
+<summary><b>Does it write to the registry or install a service?</b></summary>
 
-No. It only writes the current-user startup entry if you enable auto-start. No services, no drivers.
-
+No. It only writes a per-user startup entry when "start with Windows" is enabled. No services, no drivers.
 </details>
 
 <details>
-<summary>Why does the memory number move around?</summary>
+<summary><b>Why does memory in Task Manager fluctuate?</b></summary>
 
-The working set includes pages shared with the system and is returned periodically; private memory stays around 14–16 MB.
-
+The working set includes pages shared with the system, and MiniDock returns them periodically. Trust **private memory**. The Performance page also shows GDI / USER / handles to spot leaks.
 </details>
 
 <details>
-<summary>Does it support Windows 10?</summary>
+<summary><b>Do desktop cards cost more resources?</b></summary>
 
-Yes. Mica and some materials require Windows 11 22H2+; older systems fall back to solid or frosted backgrounds.
-
+Yes. Every card refreshes on its own and frosted glass costs more than solid. Two to four cards in solid mode is a good balance; live numbers are on the Performance page.
 </details>
 
 <details>
-<summary>MiniDock vs MyDockFinder vs BitDock?</summary>
+<summary><b>Hot corners keep firing by accident?</b></summary>
 
-See the [comparison](#-comparison): MiniDock for lightweight and controllable, MyDockFinder for an all-in-one suite, BitDock for desktop beautification.
+Raise the trigger delay first (400–800 ms) and keep only one or two corners. Corners occupied by the status bar, an auto-hidden Dock or the taskbar already need ~2.3× longer. Nothing fires while a window is maximized or full-screen.
+</details>
+
+<details>
+<summary><b>Media control shows no cover art or cannot control a player?</b></summary>
+
+Artwork, progress and transport all come from the Windows media session; if the player does not report them, there is nothing to show. Web players often report only a title, and some players only support play / pause.
+</details>
+
+<details>
+<summary><b>Does memory release cause stutter?</b></summary>
+
+No. It only returns MiniDock's own idle cached pages and only fires while you are idle; it never runs while the launchpad is open. "Release memory now" is there when you want it immediately.
+</details>
+
+<details>
+<summary><b>A cleaner tool keeps killing it.</b></summary>
+
+Enable "Prevent being closed by cleaner tools" on the General page — it starts a guardian process of about 1 MB.
 
 </details>
 
----
+More questions: [Issues](https://github.com/wang01116/MiniDock/issues) or [Discussions](https://github.com/wang01116/MiniDock/discussions).
 
-## 📄 License
+## 🤝 Contributing
 
-This repository does not currently include a `LICENSE` file; until one is added, all rights are reserved by the author. If you intend to distribute it as open source (e.g. MIT), add a `LICENSE` file at the repository root and update this section.
+- Open an [issue](https://github.com/wang01116/MiniDock/issues) with version, Windows build and steps to reproduce
+- Keep `build.bat` working and avoid new third-party dependencies
+- Documentation fixes and translations are very welcome as PRs
 
----
+## 📜 License
 
-## 🙏 Credits
-
-- Thanks to everyone who filed issues and suggested improvements;
-- Thanks to GDI+, Win32, DWM, WMI and the rest of the platform for making a small native app possible;
-- Thanks to the open-source toolchain and documentation that made development practical.
+[MIT License](LICENSE) © 2026 Wangcy
 
 <div align="center">
-
-**[⬆ Back to top](#minidock)** · [Website](https://wang01116.github.io/MiniDock) · [Releases](https://github.com/wang01116/MiniDock/releases) · [Issues](https://github.com/wang01116/MiniDock/issues)
-
+<br/>
+<sub>If MiniDock is useful to you, a ⭐ Star is appreciated</sub>
+<br/><br/>
+<a href="https://star-history.com/#wang01116/MiniDock&Date">
+  <img src="https://api.star-history.com/svg?repos=wang01116/MiniDock&type=Date" alt="Star History Chart" width="600" />
+</a>
 </div>
