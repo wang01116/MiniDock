@@ -29,6 +29,17 @@ static BOOL WINAPI ImageName(HANDLE p, DWORD flags, LPWSTR buf, PDWORD len) {
     *len = lstrlenW(buf);
     return TRUE;
 }
+static BOOL zoom;
+static RECT fakeWork;
+static int writes;
+static BOOL WINAPI LocalSPI(UINT action, UINT param, PVOID data, UINT flags) {
+    if (action == SPI_GETWORKAREA) *(RECT *)data = fakeWork;
+    else if (action == SPI_SETWORKAREA) { fakeWork = *(RECT *)data; writes++; }
+    else return FALSE;
+    return TRUE;
+}
+#define SystemParametersInfoW LocalSPI
+#define IsZoomed(h) ((h) == page ? zoom : IsZoomed(h))
 #define GetProcAddress Resolve
 #define ShowWindow RecordShow
 #define QueryFullProcessImageNameW ImageName
@@ -102,6 +113,39 @@ int main(void) {
     SetWindowPos(page, NULL, m.left, m.top, w, h - 48, SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED);
     Watch(3);
     CHECK(!gFsTgt && !g_fsKind && !gFsHidden && dockShow == SW_SHOWNA);
+
+    /* Reproduce the fixed dock + permanent hide + reserve configuration. */
+    cfg.mode = 0;
+    cfg.taskHide = 2;
+    cfg.taskTop = cfg.ecoMode = cfg.reserve = cfg.hideMaxFixed = 1;
+    cfg.fsNoPeek = 0;
+    fakeWork = m;
+    fakeWork.bottom -= 72;
+    SetWindowPos(page, NULL, m.left, m.top, w / 2, h / 2, SWP_NOACTIVATE | SWP_NOZORDER);
+    UpdateGeometry();
+    CHECK(!ReserveDockSpace() && writes == 1 && EqualRect(&fakeWork, &m));
+    zoom = TRUE;
+    Watch(3);
+    CHECK(g_fsKind == 3 && gFsTgt && !SbFullscreenNow());
+    gFsOff = 1;
+    RenderFrame();
+    CHECK(gFsHidden && dockShow == SW_HIDE);
+    g_trayFlyBusy = 1;
+    zoom = FALSE;
+    for(int i=0;i<12;++i) { Watch(1); ApplyWorkArea(); CHECK(!NeedTaskbarRepair()); }
+    CHECK(g_fsKind == 3 && gFsHidden && writes == 1);
+    g_trayFlyBusy = 0;
+    Watch(3);
+    CHECK(!g_fsKind && !gFsHidden && dockShow == SW_SHOWNA);
+    SetWindowPos(page, NULL, m.left, m.top, w, h, SWP_NOACTIVATE | SWP_NOZORDER);
+    Watch(3);
+    CHECK(g_fsKind == 2 && gFsTgt);
+    gFsOff = 1;
+    RenderFrame();
+    CHECK(gFsHidden && dockShow == SW_HIDE && writes == 1);
+    cfg.hideMaxFixed = 0;
+    CHECK(ReserveDockSpace());
+    puts("PASS: fixed mode, maximize, eco, tray focus, restore and stable work area");
     DestroyWindow(page);
     DestroyWindow(g_hwnd);
     FreeSurface();
