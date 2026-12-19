@@ -1,0 +1,87 @@
+
+name: Build MiniDock EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'MiniDock-3.0.0-source.zip'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
+
+      - name: Extract source ZIP
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:GITHUB_WORKSPACE "MiniDock-3.0.0-source.zip"
+
+          if (Test-Path $zip) {
+            Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\source" -Force
+            $root = "$env:RUNNER_TEMP\source"
+          } else {
+            $root = $env:GITHUB_WORKSPACE
+          }
+
+          $build = Get-ChildItem -Path $root -Filter build.bat -Recurse -File |
+            Select-Object -First 1
+
+          if (-not $build) {
+            throw "找不到 build.bat，请检查源码 ZIP 文件结构。"
+          }
+
+          "BUILD_DIR=$($build.Directory.FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Compile MiniDock
+        shell: pwsh
+        run: |
+          $mingw = "C:\msys64\mingw64\bin"
+          if (-not (Test-Path "$mingw\gcc.exe")) {
+            throw "MinGW GCC 未安装成功。"
+          }
+
+          Add-Content $env:GITHUB_PATH $mingw
+
+          Push-Location $env:BUILD_DIR
+          try {
+            cmd /c build.bat
+            if ($LASTEXITCODE -ne 0) {
+              throw "MiniDock 编译失败，退出代码：$LASTEXITCODE"
+            }
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Verify EXE
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:BUILD_DIR "MiniDock.exe"
+          if (-not (Test-Path $exe)) {
+            throw "编译结束，但没有找到 MiniDock.exe"
+          }
+          Write-Host "Build successful: $exe"
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniDock-Windows-x64
+          path: ${{ env.BUILD_DIR }}/MiniDock.exe
+          if-no-files-found: error
+          retention-days: 30
