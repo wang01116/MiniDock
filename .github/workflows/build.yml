@@ -48,26 +48,27 @@ jobs:
           "BUILD_DIR=$($build.Directory.FullName)" |
             Out-File -FilePath $env:GITHUB_ENV -Append
 
+      
       - name: Compile MiniDock
-        shell: pwsh
+        shell: msys2 {0}
         run: |
-          $mingw = "C:\msys64\mingw64\bin"
-          if (-not (Test-Path "$mingw\gcc.exe")) {
-            throw "MinGW GCC 未安装成功。"
-          }
+          echo "Checking MinGW compiler..."
+          gcc --version
+          windres --version
 
-          Add-Content $env:GITHUB_PATH $mingw
+          echo "Entering source directory..."
+          cd "$(cygpath -u "$BUILD_DIR")"
 
-          Push-Location $env:BUILD_DIR
-          try {
-            cmd /c build.bat
-            if ($LASTEXITCODE -ne 0) {
-              throw "MiniDock 编译失败，退出代码：$LASTEXITCODE"
-            }
-          }
-          finally {
-            Pop-Location
-          }
+          echo "Starting MiniDock build..."
+          cmd.exe /c build.bat
+
+          if [ $? -ne 0 ]; then
+            echo "MiniDock compilation failed!"
+            exit 1
+          fi
+
+          echo "Compilation finished!"
+
 
       - name: Verify EXE
         shell: pwsh
