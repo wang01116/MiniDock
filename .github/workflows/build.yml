@@ -70,19 +70,36 @@ jobs:
           echo "Compilation finished!"
 
 
+      
       - name: Verify EXE
         shell: pwsh
         run: |
-          $exe = Join-Path $env:BUILD_DIR "MiniDock.exe"
-          if (-not (Test-Path $exe)) {
-            throw "编译结束，但没有找到 MiniDock.exe"
-          }
-          Write-Host "Build successful: $exe"
+          Write-Host "Searching for generated EXE..."
 
+          $exe = Get-ChildItem `
+            -Path "$env:RUNNER_TEMP\source" `
+            -Filter "MiniDock.exe" `
+            -Recurse -File |
+            Select-Object -First 1
+
+          if (-not $exe) {
+            Write-Host "No MiniDock.exe found."
+            Write-Host "Listing generated files:"
+            Get-ChildItem "$env:RUNNER_TEMP\source" -Recurse -File |
+              Select-Object -ExpandProperty FullName
+            throw "MiniDock.exe was not generated."
+          }
+
+          Write-Host "Found: $($exe.FullName)"
+          "EXE_PATH=$($exe.FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Append
+
+
+      
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: MiniDock-Windows-x64
-          path: ${{ env.BUILD_DIR }}/MiniDock.exe
+          path: ${{ env.EXE_PATH }}
           if-no-files-found: error
           retention-days: 30
