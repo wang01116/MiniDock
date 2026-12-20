@@ -27,25 +27,30 @@ jobs:
           )
           echo Found MiniDock-source.zip
 
-      - name: Install MinGW-w64 (x86_64)
+      - name: Install MinGW-w64 and UPX
         run: |
-          choco install mingw -y --no-progress
+          choco install mingw upx -y --no-progress
+          set "PATH=C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin;%PATH%"
           where gcc
           where windres
+          where upx
           gcc --version
+          upx --version
 
       - name: Extract source
         run: |
           if exist "src" rmdir /s /q src
           mkdir src
           powershell -NoProfile -Command "Expand-Archive -Path 'MiniDock-source.zip' -DestinationPath 'src' -Force"
-          echo ===== 解压后结构 =====
-          dir /s /b src\*.bat
-          dir /s /b src\*.c 2>nul | more
+          echo ===== 解压后 build.bat 位置 =====
+          dir /s /b src\build.bat
 
-      - name: Locate build.bat and run build
+      - name: Build with versioned output
+        id: build
         run: |
-          rem 递归查找任意位置的 build.bat（兼容 MiniDock-3.0.0 等版本号目录）
+          set "PATH=C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin;%PATH%"
+
+          rem 递归找 build.bat
           set "BUILD_DIR="
           for /f "delims=" %%i in ('dir /s /b src\build.bat 2^>nul') do (
             if not defined BUILD_DIR set "BUILD_DIR=%%~dpi"
@@ -57,13 +62,27 @@ jobs:
             exit /b 1
           )
 
-          echo 找到 build.bat，目录: %BUILD_DIR%
+          echo 使用目录: %BUILD_DIR%
           cd /d "%BUILD_DIR%"
 
-          rem 确保 MinGW 在 PATH
-          set "PATH=C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin;%PATH%"
-          where gcc
-          where windres
+          rem 从当前目录名提取版本号，例如 MiniDock-3.0.0 -> 3.0.0
+          set "FOLDER_NAME=%CD%"
+          for %%I in ("%FOLDER_NAME%") do set "FOLDER_NAME=%%~nxI"
+          echo 文件夹名: %FOLDER_NAME%
+
+          set "VERSION="
+          echo %FOLDER_NAME% | findstr /r /c:"^[Mm]ini[Dd]ock-[0-9]" >nul
+          if not errorlevel 1 (
+            for /f "tokens=2 delims=-" %%v in ("%FOLDER_NAME%") do set "VERSION=%%v"
+          )
+
+          if "%VERSION%"=="" (
+            echo 未能从目录名解析版本号，使用 unknown
+            set "VERSION=unknown"
+          )
+
+          echo 解析到版本号: %VERSION%
+          echo VERSION=%VERSION%>> %GITHUB_ENV%
 
           call build.bat
           if errorlevel 1 (
@@ -72,19 +91,45 @@ jobs:
           )
 
           if not exist "MiniDock.exe" (
-            echo ERROR: 编译后没有生成 MiniDock.exe
+            echo ERROR: 没有生成 MiniDock.exe
             dir /b
             exit /b 1
           )
 
-          echo 编译成功:
-          dir MiniDock.exe
-          copy /y MiniDock.exe "%GITHUB_WORKSPACE%\MiniDock.exe"
+          set "OUT_NAME=MiniDock-%VERSION%.exe"
+          set "OUT_UPX=MiniDock-%VERSION%-UPX.exe"
 
-      - name: Upload MiniDock.exe
+          echo ===== 原始（非 UPX）=====
+          dir MiniDock.exe
+          copy /y MiniDock.exe "%GITHUB_WORKSPACE%\%OUT_NAME%"
+
+          rem UPX 压缩
+          copy /y MiniDock.exe "%OUT_UPX%"
+          upx --best --lzma -q "%OUT_UPX%"
+          if errorlevel 1 (
+            echo UPX 压缩失败
+            exit /b 1
+          )
+
+          echo ===== UPX 压缩后 =====
+          dir "%OUT_UPX%"
+          copy /y "%OUT_UPX%" "%GITHUB_WORKSPACE%\%OUT_UPX%"
+
+          echo OUT_NAME=%OUT_NAME%>> %GITHUB_ENV%
+          echo OUT_UPX=%OUT_UPX%>> %GITHUB_ENV%
+
+      - name: Upload non-UPX
         uses: actions/upload-artifact@v4
         with:
-          name: MiniDock-exe
-          path: MiniDock.exe
+          name: MiniDock-${{ env.VERSION }}-exe
+          path: MiniDock-${{ env.VERSION }}.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload UPX
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniDock-${{ env.VERSION }}-UPX-exe
+          path: MiniDock-${{ env.VERSION }}-UPX.exe
           if-no-files-found: error
           retention-days: 30
