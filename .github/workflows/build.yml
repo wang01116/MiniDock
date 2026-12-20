@@ -1,105 +1,90 @@
-
 name: Build MiniDock EXE
 
 on:
-  workflow_dispatch:
   push:
+    branches: [main, master]
     paths:
-      - 'MiniDock-3.0.0-source.zip'
+      - 'MiniDock-source.zip'
       - '.github/workflows/build.yml'
-
-permissions:
-  contents: read
+  workflow_dispatch:   # 允许在网页上手动点「Run workflow」
 
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install MinGW-w64
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          update: true
-          install: mingw-w64-x86_64-gcc
-
-      - name: Extract source ZIP
-        shell: pwsh
+      - name: Check source zip exists
         run: |
-          $zip = Join-Path $env:GITHUB_WORKSPACE "MiniDock-3.0.0-source.zip"
+          if not exist "MiniDock-source.zip" (
+            echo ERROR: 仓库根目录找不到 MiniDock-source.zip
+            exit /b 1
+          )
+          echo Found MiniDock-source.zip
 
-          if (Test-Path $zip) {
-            Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\source" -Force
-            $root = "$env:RUNNER_TEMP\source"
-          } else {
-            $root = $env:GITHUB_WORKSPACE
-          }
-
-          $build = Get-ChildItem -Path $root -Filter build.bat -Recurse -File |
-            Select-Object -First 1
-
-          if (-not $build) {
-            throw "找不到 build.bat，请检查源码 ZIP 文件结构。"
-          }
-
-          "BUILD_DIR=$($build.Directory.FullName)" |
-            Out-File -FilePath $env:GITHUB_ENV -Append
-
-      
-      - name: Compile MiniDock
-        shell: msys2 {0}
+      - name: Install MinGW-w64 (x86_64)
         run: |
-          echo "Checking MinGW compiler..."
+          choco install mingw -y --no-progress
+          where gcc
+          where windres
           gcc --version
-          windres --version
 
-          echo "Entering source directory..."
-          cd "$(cygpath -u "$BUILD_DIR")"
-
-          echo "Starting MiniDock build..."
-          cmd.exe /c build.bat
-
-          if [ $? -ne 0 ]; then
-            echo "MiniDock compilation failed!"
-            exit 1
-          fi
-
-          echo "Compilation finished!"
-
-
-      
-      - name: Verify EXE
-        shell: pwsh
+      - name: Extract source
         run: |
-          Write-Host "Searching for generated EXE..."
+          if exist "src" rmdir /s /q src
+          mkdir src
+          powershell -NoProfile -Command "Expand-Archive -Path 'MiniDock-source.zip' -DestinationPath 'src' -Force"
+          echo ===== 解压后结构 =====
+          dir /s /b src | more
 
-          $exe = Get-ChildItem `
-            -Path "$env:RUNNER_TEMP\source" `
-            -Filter "MiniDock.exe" `
-            -Recurse -File |
-            Select-Object -First 1
+      - name: Locate build.bat and run build
+        run: |
+          rem 自动找 build.bat（兼容 zip 直接解压出 MiniDock-source 或嵌套一层的情况）
+          set "BUILD_DIR="
+          if exist "src\build.bat" set "BUILD_DIR=src"
+          if exist "src\MiniDock-source\build.bat" set "BUILD_DIR=src\MiniDock-source"
+          if exist "src\MiniDock\build.bat" set "BUILD_DIR=src\MiniDock"
 
-          if (-not $exe) {
-            Write-Host "No MiniDock.exe found."
-            Write-Host "Listing generated files:"
-            Get-ChildItem "$env:RUNNER_TEMP\source" -Recurse -File |
-              Select-Object -ExpandProperty FullName
-            throw "MiniDock.exe was not generated."
-          }
+          if "%BUILD_DIR%"=="" (
+            echo ERROR: 解压后找不到 build.bat
+            dir /s /b src\*.bat
+            exit /b 1
+          )
 
-          Write-Host "Found: $($exe.FullName)"
-          "EXE_PATH=$($exe.FullName)" |
-            Out-File -FilePath $env:GITHUB_ENV -Append
+          echo 使用目录: %BUILD_DIR%
+          cd /d "%BUILD_DIR%"
 
+          rem 确保 MinGW 在 PATH 里（choco 通常已加，再保险一次）
+          set "PATH=C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin;%PATH%"
+          where gcc
+          where windres
 
-      
-      - name: Upload EXE
+          call build.bat
+          if errorlevel 1 (
+            echo build.bat 失败
+            exit /b 1
+          )
+
+          if not exist "MiniDock.exe" (
+            echo ERROR: 编译后没有生成 MiniDock.exe
+            dir /b
+            exit /b 1
+          )
+
+          echo 编译成功，文件信息：
+          dir MiniDock.exe
+          rem 把 exe 拷到仓库根，方便上传
+          copy /y MiniDock.exe "%GITHUB_WORKSPACE%\MiniDock.exe"
+
+      - name: Upload MiniDock.exe
         uses: actions/upload-artifact@v4
         with:
-          name: MiniDock-Windows-x64
-          path: ${{ env.EXE_PATH }}
+          name: MiniDock-exe
+          path: MiniDock.exe
           if-no-files-found: error
           retention-days: 30
