@@ -6,7 +6,7 @@ on:
     paths:
       - 'MiniDock-source.zip'
       - '.github/workflows/build.yml'
-  workflow_dispatch:   # 允许在网页上手动点「Run workflow」
+  workflow_dispatch:
 
 jobs:
   build:
@@ -40,26 +40,27 @@ jobs:
           mkdir src
           powershell -NoProfile -Command "Expand-Archive -Path 'MiniDock-source.zip' -DestinationPath 'src' -Force"
           echo ===== 解压后结构 =====
-          dir /s /b src | more
+          dir /s /b src\*.bat
+          dir /s /b src\*.c 2>nul | more
 
       - name: Locate build.bat and run build
         run: |
-          rem 自动找 build.bat（兼容 zip 直接解压出 MiniDock-source 或嵌套一层的情况）
+          rem 递归查找任意位置的 build.bat（兼容 MiniDock-3.0.0 等版本号目录）
           set "BUILD_DIR="
-          if exist "src\build.bat" set "BUILD_DIR=src"
-          if exist "src\MiniDock-source\build.bat" set "BUILD_DIR=src\MiniDock-source"
-          if exist "src\MiniDock\build.bat" set "BUILD_DIR=src\MiniDock"
+          for /f "delims=" %%i in ('dir /s /b src\build.bat 2^>nul') do (
+            if not defined BUILD_DIR set "BUILD_DIR=%%~dpi"
+          )
 
           if "%BUILD_DIR%"=="" (
             echo ERROR: 解压后找不到 build.bat
-            dir /s /b src\*.bat
+            dir /s /b src
             exit /b 1
           )
 
-          echo 使用目录: %BUILD_DIR%
+          echo 找到 build.bat，目录: %BUILD_DIR%
           cd /d "%BUILD_DIR%"
 
-          rem 确保 MinGW 在 PATH 里（choco 通常已加，再保险一次）
+          rem 确保 MinGW 在 PATH
           set "PATH=C:\ProgramData\chocolatey\lib\mingw\tools\install\mingw64\bin;%PATH%"
           where gcc
           where windres
@@ -76,9 +77,8 @@ jobs:
             exit /b 1
           )
 
-          echo 编译成功，文件信息：
+          echo 编译成功:
           dir MiniDock.exe
-          rem 把 exe 拷到仓库根，方便上传
           copy /y MiniDock.exe "%GITHUB_WORKSPACE%\MiniDock.exe"
 
       - name: Upload MiniDock.exe
