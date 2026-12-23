@@ -1,0 +1,497 @@
+diff --git a/minidock.c b/minidock.c
+index d89d314..b5165d1 100644
+--- a/minidock.c
++++ b/minidock.c
+@@ -113,10 +113,10 @@ LZ(g_lzBth, "bthprops.cpl", BluetoothSetServiceState, LzErr)
+
+
+-/* UI Automation GUIDs defined locally so no uiautomationcore import library is required. */
+-__attribute__((weak)) const GUID CLSID_CUIAutomation = {0xff48dba4,0x60ef,0x4201,{0xaa,0x87,0x54,0x10,0x3e,0xef,0x59,0x4e}};
+-__attribute__((weak)) const GUID IID_IUIAutomation = {0x30cbe57d,0xd9d0,0x452a,{0xab,0x13,0x7a,0xc5,0xac,0x48,0x25,0xee}};
+-__attribute__((weak)) const GUID IID_IUIAutomationElement3 = {0x8471df34,0xaee0,0x4a01,{0xa7,0xde,0x7d,0xb9,0xaf,0x12,0xc2,0x96}};
+-__attribute__((weak)) const GUID IID_IUIAutomationInvokePattern = {0xfb377fbe,0x8ea6,0x46d5,{0x9c,0x73,0x64,0x99,0x64,0x2d,0x30,0x59}};
+-__attribute__((weak)) const GUID IID_IUIAutomationLegacyIAccessiblePattern = {0x828055ad,0x355b,0x4435,{0x86,0xd5,0x3b,0x51,0xc1,0x4a,0x9b,0x1b}};
++/* Private GUIDs avoid weak-symbol collisions with MinGW's libuuid. */
++static const GUID MD_CLSID_CUIAutomation = {0xff48dba4,0x60ef,0x4201,{0xaa,0x87,0x54,0x10,0x3e,0xef,0x59,0x4e}};
++static const GUID MD_IID_IUIAutomation = {0x30cbe57d,0xd9d0,0x452a,{0xab,0x13,0x7a,0xc5,0xac,0x48,0x25,0xee}};
++static const GUID MD_IID_IUIAutomationElement3 = {0x8471df34,0xaee0,0x4a01,{0xa7,0xde,0x7d,0xb9,0xaf,0x12,0xc2,0x96}};
++static const GUID MD_IID_IUIAutomationInvokePattern = {0xfb377fbe,0x8ea6,0x46d5,{0x9c,0x73,0x64,0x99,0x64,0x2d,0x30,0x59}};
++static const GUID MD_IID_IUIAutomationLegacyIAccessiblePattern = {0x828055ad,0x355b,0x4435,{0x86,0xd5,0x3b,0x51,0xc1,0x4a,0x9b,0x1b}};
+
+ /* ---------------- minimal GDI+ flat API ---------------- */
+@@ -347,4 +347,5 @@ typedef struct {
+     int sbLogo;     /* top-left of the status bar: 0 = the word "MiniDock", 1 = the round logo */
+     int tbBold;     /* bold weight for the labels on the status bar (the same weight as "MiniDock") */
++    int hideMaxFixed; /* fixed mode: hide on maximize instead of reserving a strip */
+     int maxNoDock;  /* v2.9.6: auto / smart hide: a maximised window keeps the dock hidden, even when the pointer touches the screen edge */
+     int badge;      /* v2.9.5: 1 (default) = draw the red notification dot on icons */
+@@ -704,5 +705,5 @@ static const struct { const WCHAR *k; int *p; } g_tab[] = {
+     { L"Zoom", &cfg.zoom }, { L"Theme", &cfg.theme }, { L"Dots", &cfg.dots }, { L"Labels", &cfg.labels },
+     { L"Bounce", &cfg.bounce }, { L"WebAppMode", &cfg.webApp }, { L"Border", &cfg.border }, { L"BgMode", &cfg.bgMode },
+-    { L"Mode", &cfg.mode }, { L"Reserve", &cfg.reserve }, { L"Edge", &cfg.edge }, { L"Monitor", &cfg.monitor },
++    { L"Mode", &cfg.mode }, { L"HideMaxFixed", &cfg.hideMaxFixed }, { L"Reserve", &cfg.reserve }, { L"Edge", &cfg.edge }, { L"Monitor", &cfg.monitor },
+     { L"Preview", &cfg.preview }, { L"ShowRunning", &cfg.showRunning }, { L"Lock", &cfg.lock }, { L"Hotkey", &cfg.hotkey },
+     { L"DotStyle", &cfg.dotStyle }, { L"PlateMode", &cfg.plateMode }, { L"PlateTheme", &cfg.plateTheme }, { L"PlateOpacity", &cfg.plateOpacity },
+@@ -739,5 +740,5 @@ static void DefaultCfg(void) {
+     cfg.radius = Sc(18); cfg.opacity = 60; cfg.blur = 6;
+     cfg.zoom = 1; cfg.theme = 0; cfg.dots = 1; cfg.labels = 1; cfg.bounce = 1; cfg.webApp = 1; cfg.border = 1; cfg.bgMode = 2;
+-    cfg.mode = 0; cfg.reserve = 0; cfg.edge = 0; cfg.monitor = 0; cfg.preview = 1; cfg.showRunning = 1; cfg.lock = 0; cfg.hotkey = 1;
++    cfg.mode = 0; cfg.hideMaxFixed = 1; cfg.reserve = 0; cfg.edge = 0; cfg.monitor = 0; cfg.preview = 1; cfg.showRunning = 1; cfg.lock = 0; cfg.hotkey = 1;
+     cfg.dotStyle = 0; cfg.plateMode = 0; cfg.plateTheme = 2; cfg.plateOpacity = 100; cfg.plateRadius = 22; cfg.bgColor1 = -1; cfg.bgColor2 = -1; cfg.bgColor3 = -1; cfg.accentTone = 0;
+     cfg.reflect = 0; cfg.clock = 0; cfg.folderFan = 1; cfg.minAnim = 1; cfg.notes = 0; cfg.uiTheme = 2; cfg.menuTheme = 2;
+@@ -3072,4 +3073,5 @@ static BOOL g_waBaseSaved, g_waSet;
+ static BOOL g_taskForceAuto;   /* v2.9.7+: permanent hide: the taskbar is also marked auto-hide so Explorer stops reserving its strip (otherwise it and the dock keep resetting each other's work area and maximised windows jump up and down) */
+ static volatile DWORD g_tbRevealUntil;
++static volatile LONG g_trayFlyBusy;   /* native flyout opening/open, never a taskbar reveal */
+ static BOOL g_waKnown, g_waBusy, g_waDeferred, g_waRepaired;
+ static int g_waDrift;
+@@ -3086,7 +3088,13 @@ static void RestoreWorkArea(void) {
+ }
+
++/* Reserve no strip at all when the dock will hide for a maximized window.
++   Switching the reservation at maximize time would resize every window. */
++static BOOL ReserveDockSpace(void) {
++    return cfg.mode == 0 && cfg.reserve && !cfg.hideMaxFixed && !(cfg.sbOnly && cfg.statusBar);
++}
++
+ static void ApplyWorkArea(void) {
+     if (g_waBusy) return;
+-    if (ForeignDragging() || g_tbRevealUntil) { g_waDeferred = TRUE; return; }
++    if (ForeignDragging() || g_tbRevealUntil || g_trayFlyBusy) { g_waDeferred = TRUE; return; }
+     g_waDeferred = FALSE;
+     if (cfg.taskHide != 2 || !(g_mi.dwFlags & MONITORINFOF_PRIMARY)) {
+@@ -3095,6 +3103,5 @@ static void ApplyWorkArea(void) {
+     }
+     RECT wa = g_mi.rcMonitor;
+-    BOOL reserveDock = cfg.reserve && cfg.mode == 0 && !(cfg.sbOnly && cfg.statusBar);
+-    int th = reserveDock ? DockReserveThick() : 0;
++    int th = ReserveDockSpace() ? DockReserveThick() : 0;
+     if (th > 0) {
+         switch (cfg.edge) {
+@@ -3128,5 +3135,5 @@ static void ApplyWorkArea(void) {
+    target. Never call ApplyTaskbar from inside a work-area write. */
+ static BOOL NeedTaskbarRepair(void) {
+-    if (g_waBusy || g_tbRevealUntil || g_fsKind || gFsTgt) return FALSE;
++    if (g_waBusy || g_tbRevealUntil || g_trayFlyBusy || g_fsKind || gFsTgt) return FALSE;
+     if (g_waDeferred) { ApplyWorkArea(); return FALSE; }
+     if (!g_waKnown || g_waRepaired || cfg.taskHide != 2 || ForeignDragging()) return FALSE;
+@@ -3146,5 +3153,5 @@ static BOOL NeedTaskbarRepair(void) {
+    dock even though cfg.reserve is on, so the scan timer re-registers from scratch. */
+ static BOOL AppBarSpaceReserved(void) {
+-    if (!cfg.reserve || cfg.mode != 0) return TRUE;
++    if (!ReserveDockSpace()) return TRUE;
+     MONITORINFO mi = { sizeof mi };
+     if (!GetMonitorInfoW(MonitorFromRect(&g_mi.rcMonitor, MONITOR_DEFAULTTONEAREST), &mi)) return TRUE;
+@@ -3198,5 +3205,5 @@ static void UpdateGeometry(void) {
+     /* With an auto-hidden/hidden taskbar, reserve the physical monitor edge instead of
+        letting Explorer's taskbar appbar leave a taskbar-height gap above the Dock. */
+-    BOOL res = cfg.reserve && cfg.mode == 0 && g_hwnd && !gFsTgt && !g_fsKind && cfg.taskHide != 2 && !(cfg.sbOnly && cfg.statusBar);
++    BOOL res = ReserveDockSpace() && g_hwnd && !gFsTgt && !g_fsKind && cfg.taskHide != 2;
+     if (g_hwnd) SetupAppBar(res, DockReserveThick());
+     /* If the app bar registration was refused there is no reserved rectangle yet. Positioning the dock
+@@ -4324,5 +4331,5 @@ static BOOL UiaRealClickNamed(HWND root, const WCHAR *const *cands, int n) {
+     IUIAutomation *uia = NULL;
+     if (!root) root = FindWindowW(L"Shell_TrayWnd", NULL);
+-    if (SUCCEEDED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &IID_IUIAutomation, (void **)&uia)) && uia) {
++    if (SUCCEEDED(CoCreateInstance(&MD_CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &MD_IID_IUIAutomation, (void **)&uia)) && uia) {
+         IUIAutomationElement *bar = NULL;
+         if (root) IUIAutomation_ElementFromHandle(uia, root, &bar);
+@@ -4382,5 +4389,5 @@ static BOOL UiaInvokeTrayButton(const WCHAR *const *cands, int n) {
+     HRESULT hrInit = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+     IUIAutomation *uia = NULL;
+-    if (SUCCEEDED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &IID_IUIAutomation, (void **)&uia)) && uia) {
++    if (SUCCEEDED(CoCreateInstance(&MD_CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &MD_IID_IUIAutomation, (void **)&uia)) && uia) {
+         IUIAutomationElement *bar = NULL;
+         HWND tray = FindWindowW(L"Shell_TrayWnd", NULL);
+@@ -4405,5 +4412,5 @@ static BOOL UiaInvokeTrayButton(const WCHAR *const *cands, int n) {
+                                 IUIAutomationInvokePattern *inv = NULL;
+                                 if (SUCCEEDED(IUIAutomationElement_GetCurrentPatternAs(el, UIA_InvokePatternId,
+-                                        &IID_IUIAutomationInvokePattern, (void **)&inv)) && inv) {
++                                        &MD_IID_IUIAutomationInvokePattern, (void **)&inv)) && inv) {
+                                     done = SUCCEEDED(IUIAutomationInvokePattern_Invoke(inv));
+                                     IUIAutomationInvokePattern_Release(inv);
+@@ -4412,5 +4419,5 @@ static BOOL UiaInvokeTrayButton(const WCHAR *const *cands, int n) {
+                                     IUIAutomationLegacyIAccessiblePattern *lg = NULL;
+                                     if (SUCCEEDED(IUIAutomationElement_GetCurrentPatternAs(el, UIA_LegacyIAccessiblePatternId,
+-                                            &IID_IUIAutomationLegacyIAccessiblePattern, (void **)&lg)) && lg) {
++                                            &MD_IID_IUIAutomationLegacyIAccessiblePattern, (void **)&lg)) && lg) {
+                                         done = SUCCEEDED(IUIAutomationLegacyIAccessiblePattern_DoDefaultAction(lg));
+                                         IUIAutomationLegacyIAccessiblePattern_Release(lg);
+@@ -4470,5 +4477,5 @@ static BOOL FamilyHiddenPresent(const WCHAR *exe) { FamPres c = { exe, FALSE };
+ /* A taskbar that is hidden / auto-hidden cannot be clicked: show it for the few moments a tray click needs, then let the dock hide it again. */
+ #define WM_APP_TBBACK (WM_APP + 21)
+-static void TbRevealBegin(BOOL relayout) {   /* relayout: WeChat fallback only - the shell is made to lay the hidden taskbar out again (2.9.2 way); QQ and the tray flyout use the quiet variant they were fixed with */
++static void TbRevealBegin(BOOL relayout) {   /* relayout: WeChat fallback only - the shell is made to lay the hidden taskbar out again (2.9.2 way); QQ uses the quiet variant */
+     HWND t = FindWindowW(L"Shell_TrayWnd", NULL);
+     if (!t || !cfg.taskHide) return;
+@@ -4726,15 +4733,11 @@ static BOOL ActivateItem(const Item *it, BOOL close) {   /* bring every window o
+
+ /* ---- fullscreen detection ----
+-   SHQueryUserNotificationState is the authoritative answer: Windows reports a full-screen presentation,
+-   a D3D game or a video there and stays quiet for a merely maximised window, for Alt+Tab and for the task
+-   switcher. The geometry fallback only accepts a window that covers the *whole monitor*: a maximised
+-   window lives on the work area and must never make the dock step aside.
++   Check the foreground client area on the dock monitor. The shell notification
++   state can stay available during browser F11 or page fullscreen.
+
+    0 = no fullscreen content (dock stays)
+    1 = media / browser fullscreen  (dock hides, an intentional rest at the edge may peek it back)
+    2 = game or other fullscreen    (dock hides, no edge peek at all: aiming down in a game is not a summon) */
+-#define QUNS_BUSY_ 2
+ #define QUNS_D3D_ 3
+-#define QUNS_PRES_ 4
+ typedef HRESULT (WINAPI *pQUNS)(int *);
+ static int ShellQuns(void) {
+@@ -4842,28 +4845,31 @@ static BOOL RecorderExeName(const WCHAR *fn) {
+     return FALSE;
+ }
+-static BOOL CALLBACK RecEnum(HWND h, LPARAM lp) {
+-    if (!h || !IsWindow(h) || !IsWindowVisible(h) || GetWindow(h, GW_OWNER)) return TRUE;
+-    WCHAR exe[MAX_PATH];
+-    if (!ExeOfWindow(h, exe)) return TRUE;
+-    if (RecorderExeName(PathFindFileNameW(exe))) { *(BOOL *)lp = TRUE; return FALSE; }
++static BOOL NonGameExe(const WCHAR *nm, BOOL explicitOnly);
++
++/* A custom frame can retain WS_CAPTION during fullscreen. Test what the
++   page actually occupies, not the window shadow or caption bits alone. */
++static BOOL FullscreenClient(HWND f, const MONITORINFO *mi) {
++    RECT r;
++    if (!GetClientRect(f, &r) || IsRectEmpty(&r)) return FALSE;
++    SetLastError(ERROR_SUCCESS);
++    if (!MapWindowPoints(f, NULL, (POINT *)&r, 2) && GetLastError()) return FALSE;
++    const RECT *m = &mi->rcMonitor;
++    if (abs(r.left - m->left) > 1 || abs(r.top - m->top) > 1 ||
++        abs(r.right - m->right) > 1 || abs(r.bottom - m->bottom) > 1) return FALSE;
++    /* A maximized window may fill the monitor when the taskbar is hidden. */
++    if (IsZoomed(f) && (EqualRect(m, &mi->rcWork) ||
++        (GetWindowLongW(f, GWL_STYLE) & (WS_CAPTION | WS_THICKFRAME)))) return FALSE;
+     return TRUE;
+ }
+-/* A screen recorder being around means "the user is recording": the dock must stay visible even when the
+-   recorded app is fullscreen. Game Bar is excluded from the process scan because it runs all the time;
+-   it only counts while it is itself the foreground window. */
+-static BOOL RecorderActive(HWND fg) {
+-    static DWORD tick;
+-    static BOOL active;
+-    static HWND cachedFg;
+-    DWORD now = GetTickCount();
+-    if (fg != cachedFg || !tick || now - tick > 1500) {
+-        cachedFg = fg; tick = now; active = FALSE;
+-        WCHAR exe[MAX_PATH] = L"";
+-        if (fg && ExeOfWindow(fg, exe) && RecorderExeName(PathFindFileNameW(exe))) active = TRUE;
+-        if (!active) EnumWindows(RecEnum, (LPARAM)&active);
++
++static BOOL KeepFullscreenPeek(BOOL requested, BOOL nearDock, DWORD now) {
++    /* The grace period must not renew itself on every 250 ms poll. */
++    if (requested || (!cfg.fsNoPeek && gFsPeek && nearDock)) {
++        gFsNear = now;
++        return TRUE;
+     }
+-    return active;
++    return !cfg.fsNoPeek && gFsPeek && now - gFsNear < 900;
+ }
+-static BOOL NonGameExe(const WCHAR *nm);
++
+ static int FullscreenKind(void) {
+     if (gLpOpen) return 0;
+@@ -4876,6 +4882,4 @@ static int FullscreenKind(void) {
+     LONG ex = GetWindowLongW(f, GWL_EXSTYLE);
+     if (ex & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) return 0;   /* overlays: recorders, OSD, capture frames */
+-    RECT r;
+-    if (FAILED(DwmGetWindowAttribute(f, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, &r, sizeof r))) { if (!GetWindowRect(f, &r)) return 0; }
+     HMONITOR hm = MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST);
+     MONITORINFO mi = { sizeof mi };
+@@ -4884,23 +4888,25 @@ static int FullscreenKind(void) {
+     if (mi.rcMonitor.left != g_mi.rcMonitor.left || mi.rcMonitor.top != g_mi.rcMonitor.top ||
+         mi.rcMonitor.right != g_mi.rcMonitor.right || mi.rcMonitor.bottom != g_mi.rcMonitor.bottom) return 0;
+-    /* must cover the monitor itself, not just the work area */
+-    if (r.left > mi.rcMonitor.left + 1 || r.top > mi.rcMonitor.top + 1 ||
+-        r.right < mi.rcMonitor.right - 1 || r.bottom < mi.rcMonitor.bottom - 1) return 0;
+-    {   /* a *framed* maximised window is never fullscreen content */
+-        WINDOWPLACEMENT wp = { sizeof wp };
+-        LONG stf = GetWindowLongW(f, GWL_STYLE);
+-        if (GetWindowPlacement(f, &wp) && wp.showCmd == SW_SHOWMAXIMIZED && (stf & (WS_CAPTION | WS_THICKFRAME)))
+-            return 0;
++    /* A maximized document hides only the dock. Keep the status bar's
++       existing behavior and do not treat the document as a game. */
++    if (cfg.mode == 0 && cfg.hideMaxFixed && IsZoomed(f)) return 3;
++    if (!FullscreenClient(f, &mi)) {
++        if (cfg.mode == 0 && cfg.hideMaxFixed) {
++            RECT frame;
++            /* DWM may still report the previous frame while restoring. */
++            if (!GetWindowRect(f, &frame)) return 0;
++            if (frame.left <= mi.rcWork.left + 1 && frame.top <= mi.rcWork.top + 1 &&
++                frame.right >= mi.rcWork.right - 1 && frame.bottom >= mi.rcWork.bottom - 1) return 3;
++        }
++        return 0;
+     }
+-    if (RecorderActive(f)) return 0;           /* recording / a recorder preview: leave the dock alone */
+     WCHAR exe[MAX_PATH] = L"";
+     ExeOfWindow(f, exe);
+-    if (NonGameExe(PathFindFileNameW(exe))) return 0;   /* DAW / editor / IDE...: a fullscreen window, not a game */
+-    BOOL media = BrowserExeName(PathFindFileNameW(exe)) || MediaExeName(PathFindFileNameW(exe));
+-    int q = ShellQuns();
+-    if (q == QUNS_D3D_) return 2;              /* exclusive D3D game: never peek */
+-    if (q >= 0 && q != QUNS_BUSY_ && q != QUNS_PRES_) return 0;   /* the shell says nothing is full screen */
+-    LONG st = GetWindowLongW(f, GWL_STYLE);
+-    if (st & WS_CAPTION) return 0;             /* a maximised window keeps its caption: never a fullscreen app */
++    const WCHAR *name = PathFindFileNameW(exe);
++    /* Only the foreground recorder or an explicit user exception opts out.
++       A background capture tool or a built-in non-game hint is not a veto. */
++    if (RecorderExeName(name) || NonGameExe(name, TRUE)) return 0;
++    if (ShellQuns() == QUNS_D3D_) return 2;
++    BOOL media = BrowserExeName(name) || MediaExeName(name);
+     return media ? 1 : 2;                      /* video / browser may peek, everything else must not */
+ }
+@@ -4976,5 +4982,5 @@ static BOOL GameListAdd(WCHAR (*l)[80], int *n, const WCHAR *nm) {
+ /* Programs that go fullscreen but are never games (music / video / design / 3D / IDE tools). The user list
+    in [NonGames] is checked first; this built-in set only saves the first-time trip to the settings page. */
+-static BOOL NonGameExe(const WCHAR *nm) {
++static BOOL NonGameExe(const WCHAR *nm, BOOL explicitOnly) {
+     static const WCHAR *exact[] = { L"fl.exe", L"fl64.exe", L"flstudio.exe", L"fl studio.exe", L"code.exe", L"sai.exe", L"csp.exe" };
+     static const WCHAR *part[] = { L"fl studio", L"ableton", L"reaper", L"cubase", L"nuendo", L"studio one", L"bitwig", L"reason.exe",
+@@ -4985,4 +4991,5 @@ static BOOL NonGameExe(const WCHAR *nm) {
+     LoadGames();
+     if (GameListFind(g_nogames, g_nnogames, nm) >= 0) return TRUE;
++    if (explicitOnly) return FALSE;
+     if (GameListFind(g_games, g_ngames, nm) >= 0) return FALSE;   /* an explicit game entry beats the built-in guess */
+     for (int i = 0; i < (int)(sizeof exact / sizeof exact[0]); i++) if (!lstrcmpiW(nm, exact[i])) return TRUE;
+@@ -4997,5 +5004,5 @@ static BOOL GameActive(void) {
+     const WCHAR *nm = L"";
+     if (f && f != g_hwnd) { ExeOfWindow(f, exe); nm = PathFindFileNameW(exe); }
+-    if (nm[0] && NonGameExe(nm)) return FALSE;                     /* marked / known non-game: never a game */
++    if (nm[0] && NonGameExe(nm, FALSE)) return FALSE;                     /* marked / known non-game: never a game */
+     if (cfg.gameAuto && ShellQuns() == QUNS_D3D_) return TRUE;   /* exclusive Direct3D game */
+     if (!nm[0]) return FALSE;
+@@ -5040,4 +5047,5 @@ static void GameListAction(HWND h, BOOL markNon) {
+ static int StableFullscreenKind(int kind) {
+     static BOOL pendingExit;
++    if (g_trayFlyBusy && !kind) { pendingExit = FALSE; return g_fsKind; }
+     if (cfg.taskHide == 2 && g_fsKind && !kind) {
+         if (g_tbRevealUntil) { pendingExit = FALSE; return g_fsKind; }
+@@ -5065,5 +5073,7 @@ static void FsWatch(void) {
+         RECT mr = g_mi.rcMonitor;
+         BOOL peek = FALSE;
+-        if (kind == 1) {   /* media / browser fullscreen only: the pointer must rest at the very edge */
++        static BOOL edgeArmed;
++        if (kindChanged) { edgeArmed = FALSE; gFsEdgeTick = 0; gFsPeek = FALSE; }
++        if (kind == 1 && !cfg.fsNoPeek) {
+             int band = Sc(3);
+             BOOL along = (mp.x >= winX - Sc(4) && mp.x < winX + winW + Sc(4));
+@@ -5074,4 +5084,8 @@ static void FsWatch(void) {
+             default: peek = mp.y >= mr.bottom - band && along; break;
+             }
++            /* Clicking a fullscreen button can leave the pointer on the edge.
++               Require a fresh approach before allowing the first hover peek. */
++            if (!peek) edgeArmed = TRUE;
++            if (!edgeArmed) peek = FALSE;
+             if (peek) {   /* 260 ms of rest: a video scrub bar or a lucky aim does not count as a summon */
+                 if (!gFsEdgeTick) gFsEdgeTick = now;
+@@ -5079,10 +5093,7 @@ static void FsWatch(void) {
+             } else gFsEdgeTick = 0;
+         } else gFsEdgeTick = 0;
+-        /* Optional strict fullscreen mode: pointer-edge movement never reveals the Dock. */
+-        if (cfg.fsNoPeek && kind == 1) peek = FALSE;
+         /* Ctrl+Alt+D summoned the dock: keep it out over the fullscreen app so it can actually be used */
+         if (gSummonTick && now - gSummonTick < SUMMON_MS) peek = TRUE;
+-        if (peek || (!cfg.fsNoPeek && gFsPeek && (CursorNearDock(mp) || now - gFsNear < 900))) {
+-            gFsNear = now;
++        if (KeepFullscreenPeek(peek, gFsPeek && CursorNearDock(mp), now)) {
+             gFsPeek = TRUE;
+             if (gFsTgt) {   /* slide back in for a moment */
+@@ -15724,5 +15735,5 @@ static BOOL TrayUiaInvoke(IUIAutomationElement *el) {
+     BOOL done = FALSE;
+     IUIAutomationInvokePattern *inv = NULL;
+-    if (SUCCEEDED(IUIAutomationElement_GetCurrentPatternAs(el, UIA_InvokePatternId, &IID_IUIAutomationInvokePattern, (void **)&inv)) && inv) {
++    if (SUCCEEDED(IUIAutomationElement_GetCurrentPatternAs(el, UIA_InvokePatternId, &MD_IID_IUIAutomationInvokePattern, (void **)&inv)) && inv) {
+         done = SUCCEEDED(IUIAutomationInvokePattern_Invoke(inv));
+         IUIAutomationInvokePattern_Release(inv);
+@@ -15730,5 +15741,5 @@ static BOOL TrayUiaInvoke(IUIAutomationElement *el) {
+     if (!done) {
+         IUIAutomationLegacyIAccessiblePattern *lg = NULL;
+-        if (SUCCEEDED(IUIAutomationElement_GetCurrentPatternAs(el, UIA_LegacyIAccessiblePatternId, &IID_IUIAutomationLegacyIAccessiblePattern, (void **)&lg)) && lg) {
++        if (SUCCEEDED(IUIAutomationElement_GetCurrentPatternAs(el, UIA_LegacyIAccessiblePatternId, &MD_IID_IUIAutomationLegacyIAccessiblePattern, (void **)&lg)) && lg) {
+             done = SUCCEEDED(IUIAutomationLegacyIAccessiblePattern_DoDefaultAction(lg));
+             IUIAutomationLegacyIAccessiblePattern_Release(lg);
+@@ -15822,5 +15833,5 @@ static BOOL TrayWakeEntry(const WCHAR *exe) {
+         HRESULT hr0 = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+         IUIAutomation *uia = NULL;
+-        if (SUCCEEDED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &IID_IUIAutomation, (void **)&uia)) && uia) {
++        if (SUCCEEDED(CoCreateInstance(&MD_CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &MD_IID_IUIAutomation, (void **)&uia)) && uia) {
+             IUIAutomationElement *el = TrayUiaFind(uia, &e, hasT ? &target : NULL);
+             if (el) { tried = TrayUiaInvoke(el); IUIAutomationElement_Release(el); }
+@@ -15841,21 +15852,59 @@ static HWND TrayFlyout(void) {
+     return NULL;
+ }
+-static DWORD g_trayFlyGone;   /* when the flyout was last seen to close: the click that closed it (by taking the focus) must not open it again */
++static volatile LONG g_trayFlyGone, g_trayCloseRequested;
++
++/* The hidden Shell_TrayWnd can expose zero UIA descendants. Its XAML
++   bridge still exposes the overflow button, including InvokePattern. */
++static BOOL TrayInvokeOverflow(HWND taskbar) {
++    HWND bridge = FindWindowExW(taskbar, NULL, L"Windows.UI.Composition.DesktopWindowContentBridge", NULL);
++    HWND notify = FindWindowExW(taskbar, NULL, L"TrayNotifyWnd", NULL);
++    HWND root = bridge ? bridge : notify ? notify : taskbar;
++    static const WCHAR *names[] = { L"显示隐藏的图标", L"Show Hidden Icons", L"Show hidden icons",
++        L"显示隐藏图标", L"顯示隱藏的圖示", L"隠れているインジケーターを表示します" };
++    BOOL done = FALSE;
++    HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
++    if (FAILED(hr)) return FALSE;
++    IUIAutomation *uia = NULL;
++    if (SUCCEEDED(CoCreateInstance(&MD_CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, &MD_IID_IUIAutomation, (void **)&uia)) && uia) {
++        IUIAutomationElement *bar = NULL;
++        if (SUCCEEDED(IUIAutomation_ElementFromHandle(uia, root, &bar)) && bar) {
++            for (int i = 0; i < ARRAYSIZE(names) && !done; ++i) {
++                VARIANT name; VariantInit(&name);
++                name.vt = VT_BSTR; name.bstrVal = SysAllocString(names[i]);
++                IUIAutomationCondition *cond = NULL;
++                if (name.bstrVal && SUCCEEDED(IUIAutomation_CreatePropertyCondition(uia, UIA_NamePropertyId, name, &cond)) && cond) {
++                    IUIAutomationElement *el = NULL;
++                    if (SUCCEEDED(IUIAutomationElement_FindFirst(bar, TreeScope_Descendants, cond, &el)) && el) {
++                        CONTROLTYPEID type = 0;
++                        BSTR id = NULL;
++                        IUIAutomationElement_get_CurrentControlType(el, &type);
++                        IUIAutomationElement_get_CurrentAutomationId(el, &id);
++                        if (type == UIA_ButtonControlTypeId && (root == notify || (id && !lstrcmpW(id, L"SystemTrayIcon"))))
++                            done = TrayUiaInvoke(el);
++                        SysFreeString(id);
++                        IUIAutomationElement_Release(el);
++                    }
++                    IUIAutomationCondition_Release(cond);
++                }
++                VariantClear(&name);
++            }
++            IUIAutomationElement_Release(bar);
++        }
++        IUIAutomation_Release(uia);
++    }
++    CoUninitialize();
++    return done;
++}
++
+ static DWORD WINAPI TrayOpenThread(LPVOID pv) {
+     TrayFlyJob *j = (TrayFlyJob *)pv;
+     HWND st = FindWindowW(L"Shell_TrayWnd", NULL);
+     if (st) {
+-        BOOL rev = FALSE;
+-        if (cfg.taskHide) { TbRevealBegin(FALSE); rev = g_tbRevealUntil != 0; }   /* a hidden taskbar is brought back see-through, never visibly */
+-        else ShowWindow(st, SW_SHOWNA);
+-        keybd_event(VK_LWIN, 0, KEYEVENTF_EXTENDEDKEY, 0);
+-        keybd_event('B', 0, 0, 0);
+-        keybd_event('B', 0, KEYEVENTF_KEYUP, 0);
+-        keybd_event(VK_LWIN, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
+-        Sleep(200);
+-        keybd_event(VK_RETURN, 0, 0, 0);
+-        keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, 0);
++        /* Do not expose the taskbar, disable auto-hide, or send Win+B/Enter
++           while a fullscreen app is active. Those steps can resize the desktop. */
++        BOOL closing = TrayFlyout() != NULL;
++        BOOL invoked = TrayInvokeOverflow(st);
+         HWND fl = NULL;
+-        for (int i = 0; i < 20 && !(fl = TrayFlyout()); i++) Sleep(40);
++        for (int i = 0; invoked && !closing && i < 60 && !(fl = TrayFlyout()); i++) Sleep(16);
+         RECT r;
+         if (fl && GetWindowRect(fl, &r)) {
+@@ -15874,25 +15923,38 @@ static DWORD WINAPI TrayOpenThread(LPVOID pv) {
+             SetWindowPos(fl, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+         }
+-        if (fl) { for (int i = 0; i < 1500 && TrayFlyout(); i++) Sleep(40); g_trayFlyGone = GetTickCount(); }   /* until the panel is closed (by any click outside, Esc or the widget) */
+-        if (rev) TbRevealEnd();   /* the taskbar goes away again once the tray panel is closed */
++        if (fl) {
++            while (IsWindowVisible(fl)) {
++                /* Toggle the same button, never send Escape to a fullscreen app. */
++                if (InterlockedExchange(&g_trayCloseRequested, 0) && TrayFlyout() == fl)
++                    TrayInvokeOverflow(st);
++                Sleep(60);
++            }
++            InterlockedExchange(&g_trayFlyGone, (LONG)GetTickCount());
++        } else if (!closing) LogEvent(L"tray-overflow-unavailable", invoked);
+     }
+     HeapFree(GetProcessHeap(), 0, j);
++    InterlockedExchange(&g_trayFlyBusy, 0);
+     return 0;
+ }
+-static void TrayOpenSystemAt(const RECT *anchor) {
+-    if (TrayFlyout()) {   /* open: a click on the widget closes it again */
+-        keybd_event(VK_ESCAPE, 0, 0, 0); keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0);
++static void TrayOpenSystemAt(const RECT *anchor, BOOL fromStatusBar) {
++    if (InterlockedCompareExchange(&g_trayFlyBusy, 1, 0)) {
++        if (TrayFlyout()) InterlockedExchange(&g_trayCloseRequested, 1);
+         return;
+     }
+-    if (GetTickCount() - g_trayFlyGone < 450) return;   /* this very click already closed it */
++    InterlockedExchange(&g_trayCloseRequested, 0);
++    if (GetTickCount() - (DWORD)g_trayFlyGone < 200) { InterlockedExchange(&g_trayFlyBusy, 0); return; }
+     TrayFlyJob *j = (TrayFlyJob *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *j);
+-    if (!j) return;
+-    j->a = *anchor; j->mon = g_mi.rcMonitor;
+-    j->where = cfg.statusBar ? 3 : cfg.edge == E_LEFT ? 1 : cfg.edge == E_RIGHT ? 2 : cfg.edge == E_TOP ? 3 : 0;
+-    HANDLE th = CreateThread(NULL, 0, TrayOpenThread, j, 0, NULL);
+-    if (th) CloseHandle(th); else HeapFree(GetProcessHeap(), 0, j);
++    if (j) {
++        j->a = *anchor;
++        MONITORINFO mi = { sizeof mi };
++        j->mon = GetMonitorInfoW(MonitorFromRect(anchor, MONITOR_DEFAULTTONEAREST), &mi) ? mi.rcMonitor : g_mi.rcMonitor;
++        j->where = fromStatusBar ? 3 : cfg.edge == E_LEFT ? 1 : cfg.edge == E_RIGHT ? 2 : cfg.edge == E_TOP ? 3 : 0;
++        HANDLE th = CreateThread(NULL, 0, TrayOpenThread, j, 0, NULL);
++        if (th) { CloseHandle(th); return; }
++        HeapFree(GetProcessHeap(), 0, j);
++    }
++    InterlockedExchange(&g_trayFlyBusy, 0);
+ }
+-static void TrayOpen(void) { TrayOpenSystemAt(&g_wScr[W_TRAY]); }   /* the widget no longer draws a panel of its own */
+-
++static void TrayOpen(void) { TrayOpenSystemAt(&g_wScr[W_TRAY], FALSE); }
+
+ static void DrawTray(GpGraphics *g, float x, float y, float w, float h) {
+@@ -17197,5 +17259,5 @@ static LRESULT CALLBACK SbProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+         if (PtInRect(&g_sbR[0], p)) ShowSystemMenu();
+         else if (PtInRect(&g_sbR[1], p)) { SbAnchor(W_CLOCK, (g_sbR[1].left + g_sbR[1].right) / 2, Sc(18)); ShowCalendar(); }
+-        else if (PtInRect(&g_sbR[3], p)) { SbAnchor(W_TRAY, (g_sbR[3].left + g_sbR[3].right) / 2, Sc(18)); TrayOpen(); }
++        else if (PtInRect(&g_sbR[3], p)) { SbAnchor(W_TRAY, (g_sbR[3].left + g_sbR[3].right) / 2, Sc(18)); TrayOpenSystemAt(&g_wScr[W_TRAY], TRUE); }
+         else if (!IsRectEmpty(&g_sbR[14]) && PtInRect(&g_sbR[14], p)) NetMenu();
+         else if (!IsRectEmpty(&g_sbR[15]) && PtInRect(&g_sbR[15], p)) { SbAnchor(W_TT, (g_sbR[15].left + g_sbR[15].right) / 2, Sc(18)); ShowTimetable(); }
+@@ -17396,6 +17458,6 @@ static void SbSlideTo(BOOL show) {
+ }
+ static void SbModeStep(void) {
+-    if (!g_sb || !cfg.statusBar || cfg.sbShowMode == 0 || g_sbGameSuppressed ||
+-        (cfg.taskHide == 2 && (g_fsKind || g_tbRevealUntil))) return;
++    if (!g_sb || !cfg.statusBar || cfg.sbShowMode == 0 || g_sbGameSuppressed || g_trayFlyBusy ||
++        (cfg.taskHide == 2 && ((g_fsKind && g_fsKind != 3) || g_tbRevealUntil))) return;
+     POINT pt;
+     GetCursorPos(&pt);
+@@ -17557,5 +17619,5 @@ static int g_sbX0 = -99999, g_sbY0 = -99999, g_sbW0 = -1, g_sbH0 = -1;
+    player would stop below an empty band. */
+ static BOOL SbFullscreenNow(void) {
+-    if (GameActive() || g_fsKind) return TRUE;
++    if (GameActive() || (g_fsKind && g_fsKind != 3)) return TRUE;
+     static HWND lastF; static BOOL lastMedia;
+     HWND f = GetForegroundWindow();
+@@ -17572,4 +17634,5 @@ static BOOL SbFullscreenNow(void) {
+ static void SbTick(void) {   /* keep the bar in sync with cfg and suppress it together with the dock in game mode */
+     if (g_hwnd && cfg.sbOnly && cfg.statusBar && IsWindowVisible(g_hwnd)) ShowWindow(g_hwnd, SW_HIDE);
++    if (cfg.statusBar && g_trayFlyBusy) return;
+     if (cfg.statusBar && SbFullscreenNow()) {
+         if (g_sb && IsWindowVisible(g_sb)) { ShowWindow(g_sb, SW_HIDE); SbHideMirrors(); }
+@@ -20730,5 +20793,6 @@ static void BuildRows(void) {
+     RCmb(P, L"显示模式", &cfg.mode, o_mode, 3);
+     RTog(P, L"网页 / 视频全屏时禁止鼠标唤出 Dock", &cfg.fsNoPeek, L"浏览器全屏、播放器全屏时，鼠标滑到屏幕边缘也不显示 Dock；全局快捷键仍可临时唤出");
+-    RTog(P, L"最大化窗口避让 Dock", &cfg.reserve, L"像 macOS 一样为 Dock 预留桌面空间"); Dep(&cfg.mode, 0, 0);
++    RTog(P, L"常驻模式下最大化时隐藏 Dock", &cfg.hideMaxFixed, L"窗口最大化时隐藏 Dock，不预留底部空白；Ctrl+Alt+D 可临时呼出"); Dep(&cfg.mode, 0, 0);
++    RTog(P, L"最大化窗口避让 Dock", &cfg.reserve, L"仅在关闭常驻模式下最大化时隐藏 Dock 后预留桌面空间"); Dep(&cfg.mode, 0, 0);
+     RTog(P, L"窗口最大化时不显示 Dock", &cfg.maxNoDock, L"自动隐藏 / 智能隐藏下，前台窗口处于最大化时，鼠标划过屏幕边缘也不会弹出 Dock（Ctrl+Alt+D 仍可呼出）"); Dep(&cfg.mode, 0, 1);
+     PageFooter(P);
+@@ -25236,5 +25300,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+             if (cfg.taskTrans && cfg.taskHide == 0) { static int tpn; if ((++tpn & 1) == 0) { TaskPlate(FindWindowW(L"Shell_TrayWnd", NULL), TRUE); TaskPlate(FindWindowW(L"Shell_SecondaryTrayWnd", NULL), TRUE); } }
+             if (cfg.taskTrans && cfg.taskHide == 0) TaskTapSync(TRUE);   /* re-inject after an Explorer restart */   /* Explorer resets the plate now and then */
+-            if (cfg.taskHide != 2 && cfg.reserve && cfg.mode == 0 && !g_fsKind && !gFsTgt) {
++            if (cfg.taskHide != 2 && ReserveDockSpace() && !g_fsKind && !gFsTgt) {
+                 static DWORD lastFix;
+                 DWORD nowt = GetTickCount();
+@@ -25256,5 +25320,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+             FsWatch();
+             SyncHiddenTaskbar();
+-            if (cfg.reserve || cfg.statusBar) {   /* react to maximise/restore within one 400 ms tick instead of the 3.5 s scan */
++            if (!g_trayFlyBusy && (ReserveDockSpace() || cfg.statusBar)) {   /* react to maximise/restore within one 400 ms tick instead of the 3.5 s scan */
+                 static int lastZoom = -1;
+                 HWND fg = GetForegroundWindow();
