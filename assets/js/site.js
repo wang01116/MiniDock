@@ -1,0 +1,13 @@
+(()=>{'use strict';
+const root=document.documentElement;
+const saved=localStorage.getItem('md-theme');
+const systemDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+root.dataset.theme=saved||(systemDark?'dark':'light');
+const themeBtn=document.querySelector('[data-theme-toggle]');
+function paintTheme(){document.querySelectorAll('[data-theme-toggle]').forEach(b=>{b.setAttribute('aria-label',root.dataset.theme==='dark'?'切换到浅色模式':'切换到深色模式');b.innerHTML=root.dataset.theme==='dark'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>'})}
+paintTheme();document.querySelectorAll('[data-theme-toggle]').forEach(b=>b.addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';localStorage.setItem('md-theme',root.dataset.theme);paintTheme()}));
+const menu=document.querySelector('[data-menu-toggle]'),links=document.querySelector('[data-nav-links]');if(menu&&links)menu.addEventListener('click',()=>{const on=links.classList.toggle('open');menu.setAttribute('aria-expanded',on?'true':'false')});
+document.querySelectorAll('[data-tilt]').forEach(el=>{let raf=0;el.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;el.style.setProperty('--mx',(x*100)+'%');el.style.setProperty('--my',(y*100)+'%');cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{el.style.transform=`perspective(900px) rotateX(${(0.5-y)*5}deg) rotateY(${(x-.5)*7}deg) translateY(-2px)`})});el.addEventListener('pointerleave',()=>{cancelAnimationFrame(raf);el.style.transform=''})});
+const rev=document.querySelectorAll('.reveal');if('IntersectionObserver'in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});rev.forEach(e=>io.observe(e))}else rev.forEach(e=>e.classList.add('in'));
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);const old=b.textContent;b.textContent='已复制';setTimeout(()=>b.textContent=old,1500)}catch{}}));
+})();
