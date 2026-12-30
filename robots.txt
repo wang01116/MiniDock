@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://wang01116.github.io/MiniDock/sitemap.xml
