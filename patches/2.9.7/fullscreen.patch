@@ -1,0 +1,372 @@
+diff --git a/minidock.c b/minidock.c
+index 8a2b9d6..d89d314 100644
+--- a/minidock.c
++++ b/minidock.c
+@@ -3071,27 +3071,26 @@ static RECT g_waBase, g_waCur;
+ static BOOL g_waBaseSaved, g_waSet;
+ static BOOL g_taskForceAuto;   /* v2.9.7+: permanent hide: the taskbar is also marked auto-hide so Explorer stops reserving its strip (otherwise it and the dock keep resetting each other's work area and maximised windows jump up and down) */
+-static int g_waFight; static DWORD g_waFightT;
+-static void ApplyTaskbar(void);
+-/* Reserve the dock strip by shrinking the system work area. Driven only by the user's settings, so it
+-   works the same whether the taskbar is visible, auto-hidden or permanently hidden, and it does not
+-   depend on the Shell accepting our AppBar (it can answer ABM_NEW/SETPOS with 0). */
+-static int SbReservedTopFor(const RECT *mon);   /* status bar: the strip it keeps at the top of a monitor */
+-static void ApplyWorkArea(void) {
+-    /* Permanent taskbar hiding must restore the full monitor work area even when the Dock itself
+-       auto-hides.  Reserve only the Dock strip when the user explicitly asks for it. */
+-    BOOL want = (cfg.taskHide == 2);
+-    if (ForeignDragging()) return;   /* v2.9.4: a work-area change in the middle of a title-bar drag cancels the snap; the next tick re-applies it */
++static volatile DWORD g_tbRevealUntil;
++static BOOL g_waKnown, g_waBusy, g_waDeferred, g_waRepaired;
++static int g_waDrift;
++static int SbReservedTopFor(const RECT *mon);
++static void SbPrepareWorkArea(void);
+
+-    if (!want) {
+-        if (g_waSet && g_waBaseSaved) { SystemParametersInfoW(SPI_SETWORKAREA, 0, &g_waBase, 0); g_waSet = FALSE; }
+-        return;
++static void RestoreWorkArea(void) {
++    g_waKnown = g_waDeferred = g_waRepaired = FALSE;
++    g_waDrift = 0;
++    if (g_waSet && g_waBaseSaved) {
++        g_waSet = FALSE;
++        SystemParametersInfoW(SPI_SETWORKAREA, 0, &g_waBase, 0);
+     }
+-    if (!g_waBaseSaved) { SystemParametersInfoW(SPI_GETWORKAREA, 0, &g_waBase, 0); g_waBaseSaved = TRUE; }
+-    {   /* SPI_SETWORKAREA always means the PRIMARY display: with the dock on another display it would put that display's rectangle on the primary one and every new window would be placed wrongly */
+-        MONITORINFO pm = { sizeof pm }; POINT o = { 0, 0 };
+-        if (GetMonitorInfoW(MonitorFromPoint(o, MONITOR_DEFAULTTOPRIMARY), &pm) && !EqualRect(&pm.rcMonitor, &g_mi.rcMonitor)) {
+-            if (g_waSet && g_waBaseSaved) { SystemParametersInfoW(SPI_SETWORKAREA, 0, &g_waBase, 0); g_waSet = FALSE; }
+-            return;
+-        }
++}
++
++static void ApplyWorkArea(void) {
++    if (g_waBusy) return;
++    if (ForeignDragging() || g_tbRevealUntil) { g_waDeferred = TRUE; return; }
++    g_waDeferred = FALSE;
++    if (cfg.taskHide != 2 || !(g_mi.dwFlags & MONITORINFOF_PRIMARY)) {
++        RestoreWorkArea();
++        return;
+     }
+     RECT wa = g_mi.rcMonitor;
+@@ -3107,18 +3106,40 @@ static void ApplyWorkArea(void) {
+     }
+     wa.top += SbReservedTopFor(&g_mi.rcMonitor);   /* the top status bar's strip stays reserved: the two reservations must not undo each other */
+-    /* read the live work area: Explorer resets it after appbar / taskbar changes, so a cached
+-       "already applied" flag would silently stop re-applying the reservation */
++    /* Geometry, fullscreen and our own WM_SETTINGCHANGE can all reach here.
++       Only a new target may write. Check for external changes separately. */
++    if (g_waKnown && EqualRect(&wa, &g_waCur)) return;
+     RECT cur;
+-    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &cur, 0)) return;
+-    if (memcmp(&cur, &wa, sizeof wa) != 0) {
+-        if (g_waSet && !g_taskForceAuto) {   /* we had set it and somebody undid it: count how often */
+-            DWORD nw = GetTickCount(); if (nw - g_waFightT > 20000) g_waFight = 0; g_waFightT = nw;
+-            if (++g_waFight >= 3) { g_taskForceAuto = TRUE; g_waFight = 0; ApplyTaskbar(); }
+-        }
+-        if (SystemParametersInfoW(SPI_SETWORKAREA, 0, &wa, SPIF_SENDCHANGE)) { g_waCur = wa; g_waSet = TRUE; }   /* v2.9.4: broadcast, so the shell's snap logic learns the new work area at once */
+-    }
+-}static void RestoreWorkArea(void) {
+-    if (g_waSet && g_waBaseSaved) { SystemParametersInfoW(SPI_SETWORKAREA, 0, &g_waBase, 0); g_waSet = FALSE; }
++    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &cur, 0)) { g_waDeferred = TRUE; return; }
++    if (!g_waBaseSaved) { g_waBase = cur; g_waBaseSaved = TRUE; }
++    if (!EqualRect(&wa, &g_waCur)) g_waRepaired = FALSE;
++    g_waDrift = 0;
++    if (!EqualRect(&cur, &wa)) {
++        g_waBusy = TRUE;
++        BOOL ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &wa, SPIF_SENDCHANGE);
++        g_waBusy = FALSE;
++        if (!ok) { g_waDeferred = TRUE; return; }
++        g_waSet = TRUE;
++    }
++    g_waCur = wa;
++    g_waKnown = TRUE;
++}
++
++/* Keep the auto-hide fallback for persistent conflicts, but only once per
++   target. Never call ApplyTaskbar from inside a work-area write. */
++static BOOL NeedTaskbarRepair(void) {
++    if (g_waBusy || g_tbRevealUntil || g_fsKind || gFsTgt) return FALSE;
++    if (g_waDeferred) { ApplyWorkArea(); return FALSE; }
++    if (!g_waKnown || g_waRepaired || cfg.taskHide != 2 || ForeignDragging()) return FALSE;
++    RECT cur;
++    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &cur, 0)) return FALSE;
++    if (EqualRect(&cur, &g_waCur)) { g_waDrift = 0; return FALSE; }
++    if (++g_waDrift < 3) return FALSE;
++    g_waKnown = FALSE;
++    g_waRepaired = TRUE;
++    if (g_taskForceAuto || cfg.taskTop) { ApplyWorkArea(); return FALSE; }
++    g_taskForceAuto = TRUE;
++    return TRUE;
+ }
++
+ /* Does the shell actually reserve the strip the dock asked for? AppBar registrations can be lost (Explorer
+    restart, a stale ABM_NEW, a fullscreen episode). When that happens the maximised window overlaps the
+@@ -3169,5 +3190,4 @@ static void UpdateGeometry(void) {
+     }
+     CalcMetrics();
+-    ApplyWorkArea();
+     LW = M.lw; LH = M.lh;
+     int ww = Horiz() ? LW : LH, hh = Horiz() ? LH : LW;
+@@ -3200,5 +3220,6 @@ static void UpdateGeometry(void) {
+         winX = wa.left + ((wa.right - wa.left) - winW) / 2; winY = (res ? g_abRect.bottom : wa.bottom) - winH; break;
+     }
+-    ApplyWorkArea();   /* AppBar SETPOS makes the shell recompute the work area: re-apply the gap fix */
++    SbPrepareWorkArea();
++    ApplyWorkArea();
+     if (cfg.grpFloat) GrpBarSync();   /* the floating strip lives outside the dock window: move it along */
+ }
+@@ -4449,5 +4470,4 @@ static BOOL FamilyHiddenPresent(const WCHAR *exe) { FamPres c = { exe, FALSE };
+ /* A taskbar that is hidden / auto-hidden cannot be clicked: show it for the few moments a tray click needs, then let the dock hide it again. */
+ #define WM_APP_TBBACK (WM_APP + 21)
+-static volatile DWORD g_tbRevealUntil;
+ static void TbRevealBegin(BOOL relayout) {   /* relayout: WeChat fallback only - the shell is made to lay the hidden taskbar out again (2.9.2 way); QQ and the tray flyout use the quiet variant they were fixed with */
+     HWND t = FindWindowW(L"Shell_TrayWnd", NULL);
+@@ -5016,4 +5036,16 @@ static void GameListAction(HWND h, BOOL markNon) {
+ }
+
++/* Shell flyouts take focus from every kind of fullscreen window. Keep the
++   current presentation during a tray reveal and ignore a single missed tick. */
++static int StableFullscreenKind(int kind) {
++    static BOOL pendingExit;
++    if (cfg.taskHide == 2 && g_fsKind && !kind) {
++        if (g_tbRevealUntil) { pendingExit = FALSE; return g_fsKind; }
++        if (!pendingExit) { pendingExit = TRUE; return g_fsKind; }
++    }
++    pendingExit = FALSE;
++    return kind;
++}
++
+ static void FsWatch(void) {
+     if (!g_hwnd) return;
+@@ -5025,4 +5057,5 @@ static void FsWatch(void) {
+     int kind = FullscreenKind();
+     if (GameActive()) kind = 2;   /* game mode: never reveal the dock edge over a game */
++    kind = StableFullscreenKind(kind);
+     BOOL kindChanged = (g_fsKind != kind);
+     g_fsKind = kind;
+@@ -11150,9 +11183,14 @@ static void CALLBACK FgProc(HWINEVENTHOOK hk, DWORD ev, HWND w, LONG idObj, LONG
+
+ static HWINEVENTHOOK g_scanHook, g_scanHook2;
+-static BOOL g_soonPending;
++static BOOL g_soonPending, g_trayShown;
+ static void CALLBACK WevProc(HWINEVENTHOOK hk, DWORD ev, HWND w, LONG idObj, LONG idChild, DWORD tid, DWORD ms) {
+-    (void)hk; (void)ev; (void)tid; (void)ms;
+-    if (idObj != OBJID_WINDOW || idChild != CHILDID_SELF || !w || !g_hwnd || g_soonPending) return;
+-    if (GetAncestor(w, GA_PARENT) != GetDesktopWindow()) return;   /* top-level windows only */
++    (void)hk; (void)tid; (void)ms;
++    if (idObj != OBJID_WINDOW || idChild != CHILDID_SELF || !w || !g_hwnd) return;
++    if (ev == EVENT_OBJECT_SHOW && cfg.taskHide == 2 && !g_tbRevealUntil) {
++        WCHAR cls[64];
++        if (GetClassNameW(w, cls, 64) && (!lstrcmpW(cls, L"Shell_TrayWnd") ||
++            !lstrcmpW(cls, L"Shell_SecondaryTrayWnd"))) g_trayShown = TRUE;
++    }
++    if (g_soonPending || GetAncestor(w, GA_PARENT) != GetDesktopWindow()) return;   /* top-level windows only */
+     g_soonPending = TRUE;
+     SetTimer(g_hwnd, T_SOON, 160, NULL);   /* once, not re-armed: a stream of events cannot starve the scan */
+@@ -15901,4 +15939,17 @@ static int SbTopPx(void) { return cfg.sbFloat ? Sc(cfg.sbTopGap) : 0; }       /*
+ static float SbRadF(void) { return cfg.sbFloat ? (float)cfg.sbRadius : 0.f; }   /* ... and only it is rounded */
+ static int SbReservePx(void) { return Sc(cfg.sbHeight) + SbTopPx(); }
++/* In permanent-hide mode the dock owns the primary work area. Registering
++   another AppBar there would make Explorer recompute it on fullscreen. */
++static BOOL SbUsesDockArea(void) {
++    if (cfg.taskHide != 2 || !cfg.statusBar || !(g_mi.dwFlags & MONITORINFOF_PRIMARY)) return FALSE;
++    MONITORINFO mi;
++    SbMonInfo(&mi);
++    return EqualRect(&mi.rcMonitor, &g_mi.rcMonitor);
++}
++
++static void SbPrepareWorkArea(void) {
++    if ((g_sbAbReg || g_sbWaSet) && SbUsesDockArea()) { SbAppBar(FALSE); g_waKnown = FALSE; }
++}
++
+ static void SbGeom(int *x, int *y, int *w, int *h) {
+     int side = cfg.sbFloat ? Sc(cfg.sbSideGap) : 0;
+@@ -17274,5 +17325,5 @@ static LRESULT CALLBACK SbProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+     case WM_APP_AB:
+         /* the shell notifies app bars when a fullscreen app starts/ends: re-apply the reservation */
+-        if (w == ABN_FULLSCREENAPP && !l) { SbAppBar(FALSE); SbTick(); }
++        if (w == ABN_FULLSCREENAPP && !l && !SbUsesDockArea()) { SbAppBar(FALSE); SbTick(); }
+         return 0;
+     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+@@ -17345,5 +17396,6 @@ static void SbSlideTo(BOOL show) {
+ }
+ static void SbModeStep(void) {
+-    if (!g_sb || !cfg.statusBar || cfg.sbShowMode == 0 || g_sbGameSuppressed) return;
++    if (!g_sb || !cfg.statusBar || cfg.sbShowMode == 0 || g_sbGameSuppressed ||
++        (cfg.taskHide == 2 && (g_fsKind || g_tbRevealUntil))) return;
+     POINT pt;
+     GetCursorPos(&pt);
+@@ -17383,7 +17435,10 @@ static void SbModeStep(void) {
+         docked = !g_sbCov;
+     }
++    BOOL changed = g_sbSmartDocked != docked;
+     g_sbSmartDocked = docked;
+     SbSlideTo(docked || g_sbReveal);
+-    if ((g_sbAbReg || g_sbWaSet) != (SbAvoid() != 0)) SbAppBar(SbAvoid());
++    if (SbUsesDockArea()) {
++        if (changed) ApplyWorkArea();
++    } else if ((g_sbAbReg || g_sbWaSet) != (SbAvoid() != 0)) SbAppBar(SbAvoid());
+ }
+
+@@ -17409,5 +17464,5 @@ static void SbShow(void) {
+     if (cfg.sbShowMode == 0) { ShowWindow(g_sb, SW_SHOWNOACTIVATE); SbRaiseAboveDock(); }
+     SbDraw(g_sb);
+-    if (SbAvoid()) SbAppBar(TRUE);
++    if (SbAvoid() && !SbUsesDockArea()) SbAppBar(TRUE);
+     SetTimer(g_sb, 1, 300, NULL);
+     if (cfg.sbShowMode != 0) { SetTimer(g_sb, 2, 100, NULL); SbModeStep(); }    /* poll IME conversion changes (including Shift) with a short, low-cost refresh */
+@@ -17429,4 +17484,5 @@ static void SbHide(void) {
+    work area itself is set, exactly like the dock does for its own strip. Both are verified on every tick. */
+ static int SbReservedTopFor(const RECT *mon) {   /* used by the dock's own work-area code so the two never undo each other */
++    if (SbUsesDockArea()) return SbAvoid() ? SbReservePx() : 0;
+     if (!cfg.statusBar || !g_sb || !(g_sbAbReg || g_sbWaSet)) return 0;
+     MONITORINFO mi;
+@@ -17550,5 +17606,8 @@ static void SbTick(void) {   /* keep the bar in sync with cfg and suppress it to
+         DWORD nowT = GetTickCount();
+         BOOL held = g_sbAbReg || g_sbWaSet;
+-        if (SbAvoid()) {
++        if (SbUsesDockArea()) {
++            /* Keep the shared strip while fullscreen hides the bar. */
++            if (held) { SbAppBar(FALSE); g_waKnown = FALSE; ApplyWorkArea(); }
++        } else if (SbAvoid()) {
+             if (!held) { if (!lastTry || nowT - lastTry > 1500) { lastTry = nowT; SbAppBar(TRUE); geoChanged = FALSE; } }
+             else if (geoChanged) { SbAppBar(TRUE); geoChanged = FALSE; }
+@@ -23541,5 +23600,5 @@ static void ApplyTaskbarWindow(HWND t, BOOL show) {
+         SetWindowPos(t, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+     }
+-    if (!show) ShowWindow(t, SW_HIDE);
++    if (!show) { if (IsWindowVisible(t)) ShowWindow(t, SW_HIDE); }
+     else if (cfg.taskHide == 1) {
+         /* v2.9.6 (fix from the user's TranslucentTB / Windhawk report): Explorer owns the auto-hide reveal / hide animation. Forcing ShowWindow here
+@@ -23552,8 +23611,32 @@ static void ApplyTaskbarWindow(HWND t, BOOL show) {
+     }
+ }
++/* Coalesce Explorer show events on the existing UI timer. Never change
++   AppBar state here: doing so can generate another show event. */
++static void SyncHiddenTaskbar(void) {
++    static BOOL peeking;
++    if (cfg.taskHide != 2 || g_tbRevealUntil) { peeking = FALSE; return; }
++    BOOL show = FALSE;
++    if (cfg.taskPeek && (GetAsyncKeyState(VK_CONTROL) & 0x8000)) {
++        POINT p;
++        APPBARDATA ab = { sizeof ab };
++        if (GetCursorPos(&p) && SHAppBarMessage(ABM_GETTASKBARPOS, &ab)) {
++            InflateRect(&ab.rc, 40, 40);
++            show = PtInRect(&ab.rc, p);
++        }
++    }
++    if (show == peeking && !g_trayShown && g_scanHook) return;
++    peeking = show;
++    g_trayShown = FALSE;
++    HWND t = FindWindowW(L"Shell_TrayWnd", NULL);
++    if (t && !!IsWindowVisible(t) != show) ShowWindowAsync(t, show ? SW_SHOWNA : SW_HIDE);
++    HWND s = FindWindowW(L"Shell_SecondaryTrayWnd", NULL);
++    if (s && !!IsWindowVisible(s) != show) ShowWindowAsync(s, show ? SW_SHOWNA : SW_HIDE);
++}
++
+ static void ApplyTaskbar(void) {
+     HWND t = FindWindowW(L"Shell_TrayWnd", NULL);
+     HWND s = FindWindowW(L"Shell_SecondaryTrayWnd", NULL);
+-    if (t && !g_waBaseSaved) { SystemParametersInfoW(SPI_GETWORKAREA, 0, &g_waBase, 0); g_waBaseSaved = TRUE; }
++    if (cfg.taskHide != 2 && (g_waKnown || g_waSet)) RestoreWorkArea();
++    if (t && !g_waBaseSaved) g_waBaseSaved = SystemParametersInfoW(SPI_GETWORKAREA, 0, &g_waBase, 0);
+     SaveTaskbarWindow(&g_taskPrimary, t);
+     SaveTaskbarWindow(&g_taskSecondary, s);
+@@ -23573,7 +23656,9 @@ static void ApplyTaskbar(void) {
+         if (cfg.taskHide != 2) g_taskForceAuto = FALSE;
+         if (cfg.taskHide == 1 || (cfg.taskHide == 2 && (g_taskForceAuto || cfg.taskTop))) state |= ABS_AUTOHIDE;   /* a hidden taskbar at the top always gets the auto-hide mark: otherwise Explorer keeps its strip and fights the dock for the work area */   /* v2.9.3: "hidden for good" no longer uses the shell's auto-hide: that made the taskbar slide in whenever the pointer touched the screen edge */
+-        ab.lParam = state;
+-        SHAppBarMessage(ABM_SETSTATE, &ab);
+-        SHAppBarMessage(ABM_WINDOWPOSCHANGED, &ab);
++        if (cfg.taskHide != 2 || (LPARAM)SHAppBarMessage(ABM_GETSTATE, &ab) != state) {
++            ab.lParam = state;
++            SHAppBarMessage(ABM_SETSTATE, &ab);
++            SHAppBarMessage(ABM_WINDOWPOSCHANGED, &ab);
++        }
+     }
+     ApplyTaskbarEdge();   /* taskbar on top is applied through StuckRects3 + an Explorer restart */
+@@ -23582,6 +23667,7 @@ static void ApplyTaskbar(void) {
+     ApplyTaskbarWindow(t, show);
+     ApplyTaskbarWindow(s, show);
++    if (!show) g_trayShown = TRUE;
+     if (!(cfg.taskTrans && cfg.taskHide == 0)) g_plateOurs = FALSE;
+-    if (s) { APPBARDATA ab; ZeroMemory(&ab, sizeof ab); ab.cbSize = sizeof ab; ab.hWnd = s; SHAppBarMessage(ABM_WINDOWPOSCHANGED, &ab); }
++    if (s && show) { APPBARDATA ab; ZeroMemory(&ab, sizeof ab); ab.cbSize = sizeof ab; ab.hWnd = s; SHAppBarMessage(ABM_WINDOWPOSCHANGED, &ab); }
+     if (g_hwnd) UpdateGeometry();
+ }
+@@ -25150,26 +25236,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+             if (cfg.taskTrans && cfg.taskHide == 0) { static int tpn; if ((++tpn & 1) == 0) { TaskPlate(FindWindowW(L"Shell_TrayWnd", NULL), TRUE); TaskPlate(FindWindowW(L"Shell_SecondaryTrayWnd", NULL), TRUE); } }
+             if (cfg.taskTrans && cfg.taskHide == 0) TaskTapSync(TRUE);   /* re-inject after an Explorer restart */   /* Explorer resets the plate now and then */
+-            if (cfg.taskHide == 2 && !g_tbRevealUntil) {
+-                HWND tb = FindWindowW(L"Shell_TrayWnd", NULL);
+-                HWND st = FindWindowW(L"Shell_SecondaryTrayWnd", NULL);
+-                BOOL show = FALSE;
+-                if (tb && cfg.taskPeek && (GetAsyncKeyState(VK_CONTROL) & 0x8000)) {
+-                    RECT tr, mr = g_mi.rcMonitor;
+-                    POINT mp;
+-                    GetCursorPos(&mp);
+-                    if (GetWindowRect(tb, &tr)) {
+-                        if (tr.top <= mr.top + 4) show = mp.y < tr.bottom + 40;
+-                        else if (tr.left <= mr.left + 4) show = mp.x < tr.right + 40;
+-                        else if (tr.right >= mr.right - 4) show = mp.x > tr.left - 40;
+-                        else show = mp.y > tr.top - 40;
+-                    }
+-                }
+-                /* only touch the shell's windows when their state really differs: SetWindowPos on another process's window is a synchronous cross-process call, every tick it could stall the dock */
+-                if (tb && (BOOL)IsWindowVisible(tb) != show) SetWindowPos(tb, show ? HWND_TOP : HWND_BOTTOM, 0, 0, 0, 0,
+-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+-                if (st && (BOOL)IsWindowVisible(st) != show) SetWindowPos(st, show ? HWND_TOP : HWND_BOTTOM, 0, 0, 0, 0,
+-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+-            }
+-            if (cfg.reserve && cfg.mode == 0 && !g_fsKind && !gFsTgt) {
++            if (cfg.taskHide != 2 && cfg.reserve && cfg.mode == 0 && !g_fsKind && !gFsTgt) {
+                 static DWORD lastFix;
+                 DWORD nowt = GetTickCount();
+@@ -25181,5 +25246,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+                 } else if (!g_abReg) UpdateGeometry();
+             }
+-            if (cfg.taskHide != 0 || (cfg.reserve && cfg.mode == 0)) ApplyWorkArea();   /* 2.9.2 self-heal */
++            if (NeedTaskbarRepair()) ApplyTaskbar();
+             GrpBarSync();
+             if (!gFsTgt) {
+@@ -25190,10 +25255,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+         else if (w == T_FS) {
+             FsWatch();
+-            if (cfg.taskHide == 2 && !g_tbRevealUntil && !(cfg.taskPeek && (GetAsyncKeyState(VK_CONTROL) & 0x8000))) {   /* "hidden for good": if the shell brought the taskbar back (a program asked for attention, Win key ...) put it away within 400 ms */
+-                HWND tb1 = FindWindowW(L"Shell_TrayWnd", NULL), tb2 = FindWindowW(L"Shell_SecondaryTrayWnd", NULL);
+-                if (tb1 && IsWindowVisible(tb1)) SetWindowPos(tb1, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_ASYNCWINDOWPOS);
+-                if (tb2 && IsWindowVisible(tb2)) SetWindowPos(tb2, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_ASYNCWINDOWPOS);
+-            }
+-            if (g_tbRevealUntil && cfg.taskHide == 2) ApplyWorkArea();   /* while the hidden taskbar is shown for the tray panel the shell keeps reserving its strip: keep taking it back */
++            SyncHiddenTaskbar();
+             if (cfg.reserve || cfg.statusBar) {   /* react to maximise/restore within one 400 ms tick instead of the 3.5 s scan */
+                 static int lastZoom = -1;
+@@ -25253,4 +25313,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+         return 0;
+     case WM_APP_TBBACK:
++        g_waKnown = FALSE;   /* Explorer may have reserved its strip during the reveal */
+         if (cfg.taskHide == 2) {   /* hide it first while it is still see-through: no flash */
+             HWND t1 = FindWindowW(L"Shell_TrayWnd", NULL), t2 = FindWindowW(L"Shell_SecondaryTrayWnd", NULL);
+@@ -25330,4 +25391,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+     case WM_DISPLAYCHANGE:
+         DcDisplayChange();
++        g_waKnown = g_waRepaired = FALSE;
+         LogEvent(L"display-change", (DWORD)LOWORD(l));
+         /* fall through */
+@@ -25409,5 +25471,5 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+         SetupAppBar(FALSE, 0);
+         RestoreTaskbarState();
+-        if (g_taskbarHiddenByUs) ForceTaskbarVisible();
++        if (g_taskbarHiddenByUs && !(g_taskbarOriginalState & ABS_AUTOHIDE)) ForceTaskbarVisible();
+         SbAppBar(FALSE);   /* the status bar's reserved strip (AppBar + work-area layer) */
+         RestoreWorkArea();
+@@ -25424,6 +25486,6 @@ static LRESULT CALLBACK DockProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+         AddTray();
+         g_abKey = 0;
++        g_waKnown = g_waRepaired = FALSE;
+         ApplyTaskbar();
+-        UpdateGeometry();
+         SbTick();
+         Kick();
